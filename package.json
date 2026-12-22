@@ -1,0 +1,46 @@
+{
+  "name": "dues-detective",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "test": "vitest run",
+    "typecheck": "tsc -b && tsc --noEmit -p convex",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "deploy": "npx @convex-dev/static-hosting deploy"
+  },
+  "dependencies": {
+    "@composio/core": "^0.36.0",
+    "@convex-dev/rate-limiter": "^0.5.0",
+    "@convex-dev/static-hosting": "^0.2.2",
+    "@convex-dev/workflow": "^0.5.1",
+    "@convex-dev/workos": "^0.0.3",
+    "@daytona/sdk": "^2.18.0",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@sentry/node": "^11.29.0",
+    "@sentry/react": "^11.29.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@workos-inc/authkit-react": "^0.16.3",
+    "convex": "^1.52.0",
+    "papaparse": "^5.7.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/papaparse": "^5.5.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
