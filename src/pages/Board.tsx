@@ -13,6 +13,7 @@ import { Transfers } from "../components/board/Transfers";
 import { Button, Card, Tabs } from "../components/ui";
 import { demoToken } from "../lib/demo";
 import { go } from "../lib/router";
+import { useSession } from "../lib/session";
 
 type Tab = "transfers" | "members" | "ledgers" | "report" | "activity";
 
@@ -34,6 +35,7 @@ export function DemoPage() {
 
 export function BoardPage({ batchId, token, onRestart }: { batchId: Id<"batches">; token?: string; onRestart?: () => void }) {
   const data = useQuery(api.batches.board, { batchId, demoToken: token });
+  const session = useSession();
   const give = useMutation(api.answers.give);
   const undoAnswer = useMutation(api.answers.undo);
   const remove = useMutation(api.batches.remove);
@@ -58,7 +60,8 @@ export function BoardPage({ batchId, token, onRestart }: { batchId: Id<"batches"
     };
   }, [data, token, pending, batchId, give, undoAnswer]);
 
-  if (data === undefined) return <Loading text="Opening the batch…" />;
+  // A signed-in person's batch reads as missing until their session is back, so wait for that.
+  if (data === undefined || (data === null && session.loading)) return <Loading text="Opening the batch…" />;
   if (data === null || !ctx) {
     return <Notice title="This batch is not available" body="It may have been deleted, or it belongs to someone else. Demo copies are removed after 24 hours." action={<Button kind="primary" onClick={() => go("/demo")}>Open the demo</Button>} />;
   }

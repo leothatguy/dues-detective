@@ -6,6 +6,7 @@ import { demoMembers, demoTransfers } from "../../shared/demoBatch";
 import { Button, Card } from "../components/ui";
 import { guess, monthFirst, readCsv, type Table, toIsoDate, toMinor } from "../lib/csv";
 import { downloadCsv, money } from "../lib/format";
+import { useSession } from "../lib/session";
 import { go } from "../lib/router";
 
 const MEMBER_FIELDS = [
@@ -28,6 +29,7 @@ const autoMap = (table: Table, fields: readonly { id: string; words: readonly st
 /** Two CSV files, a column mapping the treasurer can correct, and a preview before anything is stored. */
 export function Upload({ orgId }: { orgId: Id<"orgs"> }) {
   const org = useQuery(api.orgs.get, { orgId });
+  const session = useSession();
   const create = useMutation(api.batches.createFromUpload);
   const [members, setMembers] = useState<Table | null>(null);
   const [transfers, setTransfers] = useState<Table | null>(null);
@@ -72,7 +74,7 @@ export function Upload({ orgId }: { orgId: Id<"orgs"> }) {
     downloadCsv("sample-bank-export.csv", [["Date", "Amount", "Sender", "Reference"], ...demoTransfers.map((t) => [t.date, money(t.amount), t.sender, t.reference])]);
   };
 
-  if (org === undefined) return <p className="px-6 py-28 text-center text-soft">Loading…</p>;
+  if (org === undefined || (org === null && session.loading)) return <p className="px-6 py-28 text-center text-soft">Loading…</p>;
   if (org === null) return <p className="px-6 py-28 text-center text-soft">Sign in as this group's treasurer to add a batch.</p>;
 
   return (
