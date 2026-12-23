@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Activity } from "../components/board/Activity";
@@ -17,20 +17,38 @@ import { useSession } from "../lib/useSession";
 
 type Tab = "transfers" | "members" | "ledgers" | "report" | "activity";
 
-/** The demo: opens (or reopens) this visitor's private copy. No sign-in. */
+/** Reopen the visitor's private demo. Strict Mode may run the effect twice. */
 export function DemoPage() {
   const start = useMutation(api.batches.startDemo);
-  const [batchId, setBatchId] = useState<Id<"batches"> | null>(null);
+  const [demo, setDemo] = useState<{ batchId: Id<"batches">; token: string }>();
   const [error, setError] = useState("");
-  const token = demoToken();
+  const [request, setRequest] = useState({ fresh: false });
+  const started = useRef<typeof request | null>(null);
+
+  useEffect(() => {
+    if (started.current === request) return;
+    started.current = request;
+    async function load() {
+      try {
+        const token = demoToken();
+        const batchId = await start({ demoToken: token, fresh: request.fresh });
+        setDemo({ batchId, token });
+      } catch {
+        setError("Check your connection and allow browser storage for this site, then try again.");
+      }
+    }
+    void load();
+  }, [request, start]);
+
   const open = (fresh: boolean) => {
     setError("");
-    start({ demoToken: token, fresh }).then(setBatchId).catch(() => setError("The demo is busy right now. Please try again in a minute."));
+    setDemo(undefined);
+    setRequest({ fresh });
   };
-  useEffect(() => open(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (error) return <Notice title="The demo could not start" body={error} action={<Button onClick={() => open(false)}>Try again</Button>} />;
-  if (!batchId) return <Loading text="Making your private copy of the demo batch…" />;
-  return <BoardPage batchId={batchId} token={token} onRestart={() => { setBatchId(null); open(true); }} />;
+  if (!demo) return <Loading text="Opening your private demo…" />;
+  return <BoardPage key={demo.batchId} {...demo} onRestart={() => open(true)} />;
 }
 
 export function BoardPage({ batchId, token, onRestart }: { batchId: Id<"batches">; token?: string; onRestart?: () => void }) {
