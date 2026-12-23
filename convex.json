@@ -1,6 +1,45 @@
 {
   "$schema": "./node_modules/convex/schemas/convex.schema.json",
   "node": {
-    "externalPackages": ["@daytona/sdk", "@composio/core", "@sentry/node"]
+    "externalPackages": [
+      "@daytona/sdk",
+      "@composio/core",
+      "@sentry/node"
+    ]
+  },
+  "authKit": {
+    "dev": {
+      "configure": {
+        "redirectUris": [
+          "https://kindhearted-bullfrog-31.convex.site/groups",
+          "https://terrific-reindeer-641.convex.site/groups",
+          "http://localhost:5199/groups"
+        ],
+        "appHomepageUrl": "https://kindhearted-bullfrog-31.convex.site",
+        "corsOrigins": [
+          "https://kindhearted-bullfrog-31.convex.site",
+          "https://terrific-reindeer-641.convex.site",
+          "http://localhost:5199"
+        ]
+      },
+      "localEnvVars": {
+        "VITE_WORKOS_CLIENT_ID": "${authEnv.WORKOS_CLIENT_ID}"
+      }
+    },
+    "prod": {
+      "configure": {
+        "redirectUris": [
+          "https://kindhearted-bullfrog-31.convex.site/groups",
+          "https://terrific-reindeer-641.convex.site/groups",
+          "http://localhost:5199/groups"
+        ],
+        "appHomepageUrl": "https://kindhearted-bullfrog-31.convex.site",
+        "corsOrigins": [
+          "https://kindhearted-bullfrog-31.convex.site",
+          "https://terrific-reindeer-641.convex.site",
+          "http://localhost:5199"
+        ]
+      }
+    }
   }
 }
