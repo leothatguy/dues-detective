@@ -1,7 +1,7 @@
 import type { Id } from "../convex/_generated/dataModel";
 import { Button, Mark } from "./components/ui";
 import { go, usePath } from "./lib/router";
-import { useSession } from "./lib/session";
+import { useSession } from "./lib/useSession";
 import { BoardPage, DemoPage } from "./pages/Board";
 import { Groups } from "./pages/Groups";
 import { Home } from "./pages/Home";

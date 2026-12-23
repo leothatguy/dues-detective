@@ -6,7 +6,7 @@ import { demoMembers, demoTransfers } from "../../shared/demoBatch";
 import { Button, Card } from "../components/ui";
 import { guess, monthFirst, readCsv, type Table, toIsoDate, toMinor } from "../lib/csv";
 import { downloadCsv, money } from "../lib/format";
-import { useSession } from "../lib/session";
+import { useSession } from "../lib/useSession";
 import { go } from "../lib/router";
 
 const MEMBER_FIELDS = [

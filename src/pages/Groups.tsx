@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Button, Card, Chip } from "../components/ui";
 import { go } from "../lib/router";
-import { useSession } from "../lib/session";
+import { useSession } from "../lib/useSession";
 
 /** A signed-in treasurer's groups and batches. */
 export function Groups() {

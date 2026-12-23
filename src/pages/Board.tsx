@@ -13,7 +13,7 @@ import { Transfers } from "../components/board/Transfers";
 import { Button, Card, Tabs } from "../components/ui";
 import { demoToken } from "../lib/demo";
 import { go } from "../lib/router";
-import { useSession } from "../lib/session";
+import { useSession } from "../lib/useSession";
 
 type Tab = "transfers" | "members" | "ledgers" | "report" | "activity";
 

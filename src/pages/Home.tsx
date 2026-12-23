@@ -1,6 +1,6 @@
 import { Button, Card, Chip } from "../components/ui";
 import { go } from "../lib/router";
-import { useSession } from "../lib/session";
+import { useSession } from "../lib/useSession";
 
 export function Home() {
   const session = useSession();

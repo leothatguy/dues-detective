@@ -1,19 +1,8 @@
 import { ConvexProviderWithAuthKit } from "@convex-dev/workos";
 import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
 import { ConvexProvider, type ConvexReactClient, useConvexAuth } from "convex/react";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
-
-type Session = {
-  enabled: boolean; // is sign-in switched on in this build?
-  loading: boolean;
-  signedIn: boolean;
-  name: string;
-  signIn: () => void;
-  signOut: () => void;
-};
-const off: Session = { enabled: false, loading: false, signedIn: false, name: "", signIn: () => undefined, signOut: () => undefined };
-const SessionContext = createContext<Session>(off);
-export const useSession = () => useContext(SessionContext);
+import { type ReactNode, useEffect, useState } from "react";
+import { SessionContext, type Session } from "./useSession";
 
 const clientId = import.meta.env.VITE_WORKOS_CLIENT_ID as string | undefined;
 
