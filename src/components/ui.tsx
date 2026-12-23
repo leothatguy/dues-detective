@@ -3,7 +3,7 @@ import { TONE, type Tone } from "../lib/labels";
 
 export function Chip({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
   return (
-    <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONE[tone]}`}>
+    <span title={title} className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${TONE[tone]}`}>
       {children}
     </span>
   );
@@ -11,19 +11,7 @@ export function Chip({ tone, children, title }: { tone: Tone; children: ReactNod
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "quiet" | "ghost" | "danger"; size?: "sm" | "md" };
 export function Button({ kind = "quiet", size = "md", className = "", ...rest }: ButtonProps) {
-  const kinds = {
-    primary: "bg-pine text-paper hover:bg-pine-mid border-pine",
-    quiet: "bg-sheet text-ink hover:bg-paper border-rule-strong",
-    ghost: "bg-transparent text-soft hover:text-ink hover:bg-ink/5 border-transparent",
-    danger: "bg-sheet text-brick hover:bg-brick-soft border-brick/30",
-  };
-  const sizes = { sm: "px-2.5 py-1 text-xs", md: "px-3.5 py-2 text-sm" };
-  return (
-    <button
-      {...rest}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium transition-colors disabled:opacity-50 ${kinds[kind]} ${sizes[size]} ${className}`}
-    />
-  );
+  return <button className={`control control-${kind} control-${size} ${className}`} {...rest} />;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -80,11 +68,8 @@ export function Pills<T extends string>({ value, onChange, items }: { value: T; 
 
 export function Mark() {
   return (
-    <svg viewBox="0 0 64 64" className="h-7 w-7" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#123f37" />
-      <circle cx="27" cy="27" r="13" fill="none" stroke="#f5f1e8" strokeWidth="5" />
-      <path d="M37 37l13 13" stroke="#e7a93a" strokeWidth="6" strokeLinecap="round" />
-      <path d="M21 27.5l4.5 4.5 8-9" fill="none" stroke="#e7a93a" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 48 48" className="h-7 w-7 text-cobalt" aria-hidden="true">
+      <path fill="currentColor" d="M1 4H22L32 14H11V34L1 44ZM1 44H26C53 44 55 4 26 4L36 14C43 20 39 34 26 34H11ZM15 18h10a6 6 0 0 1 0 12H15Z" />
     </svg>
   );
 }
