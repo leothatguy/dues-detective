@@ -147,3 +147,7 @@ npm test
 - A sign-in session is held in memory, because the app has no sign-in domain of its own. After a reload it is restored through the hosted sign-in page, which takes a moment. No token is kept in the browser's storage.
 
 Built for [Build Break](https://buildbreak.sh). See [`hackathon.md`](hackathon.md) for the build log.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
