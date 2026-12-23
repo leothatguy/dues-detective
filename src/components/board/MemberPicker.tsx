@@ -1,52 +1,71 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { money } from "../../lib/format";
+import { money, plural } from "../../lib/format";
 import { Button } from "../ui";
 import { useBoard } from "./context";
+import "./Registers.css";
 
-/** Pick any member or members: for the cases where the reference points at nobody on the shortlist. */
+/** A manual match can include several members, even across different searches. */
 export function MemberPicker({ onPick, onCancel, amount }: { onPick: (ids: Id<"members">[]) => void; onCancel: () => void; amount: number }) {
-  const { data } = useBoard();
+  const { data, member, busy } = useBoard();
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<Id<"members">[]>([]);
+  const search = useRef<HTMLInputElement>(null);
   const found = useMemo(() => {
     const needle = text.trim().toLowerCase();
-    return data.members
-      .filter((m) => !needle || `${m.name} ${m.code} ${m.household}`.toLowerCase().includes(needle))
-      .slice(0, 8);
+    return data.members.filter((m) => !needle || `${m.name} ${m.code} ${m.household}`.toLowerCase().includes(needle));
   }, [data.members, text]);
-  const total = chosen.reduce((sum, id) => sum + (data.members.find((m) => m._id === id)?.due ?? 0), 0);
+  const total = chosen.reduce((sum, id) => sum + (member.get(id)?.due ?? 0), 0);
+  const toggle = (id: Id<"members">) => setChosen((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
   return (
-    <div className="mt-4 rounded-xl border border-rule-strong bg-sheet p-4">
-      <input
-        autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Search by name, code or household"
-        className="w-full rounded-lg border border-rule-strong bg-paper px-3 py-2 text-sm outline-none focus:border-pine"
-      />
-      <ul className="mt-2 max-h-56 overflow-auto">
+    <fieldset disabled={busy} className="records-picker mt-4 min-w-0 rounded-xl border border-rule-strong bg-sheet p-3 text-sm text-ink [overflow-wrap:anywhere] sm:p-4">
+      <legend className="sr-only">Choose members for {money(amount)}</legend>
+      <input autoFocus ref={search} type="search" value={text} onChange={(e) => setText(e.target.value)}
+        aria-label="Search members by name, code or household" placeholder="Search members" className="records-field w-full" />
+      <ul className="my-2 max-h-52 overflow-auto overscroll-contain" aria-label="Matching members">
         {found.map((m) => {
-          const on = chosen.includes(m._id);
+          const selected = chosen.includes(m._id);
           return (
             <li key={m._id}>
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-paper">
-                <input type="checkbox" checked={on} onChange={() => setChosen((c) => (on ? c.filter((x) => x !== m._id) : [...c, m._id]))} className="accent-pine" />
-                <span className="flex-1">{m.name} <span className="text-faint">· {m.household || m.code}</span></span>
-                <span className="num text-xs text-soft">{money(m.due)}</span>
+              <label className={`records-choice ${selected ? "bg-tint" : "hover:bg-paper"}`}>
+                <input type="checkbox" checked={selected} onChange={() => toggle(m._id)} className="size-4" />
+                <span>
+                  <span className="block font-medium">{m.name}</span>
+                  <span className="text-xs text-soft"><span className="num">{m.code}</span>{m.household && ` · ${m.household}`}</span>
+                </span>
+                <span className="num text-right">{money(m.due)}</span>
               </label>
             </li>
           );
         })}
-        {!found.length && <li className="px-2 py-3 text-sm text-soft">No member matches.</li>}
+        {!found.length && <li className="py-4 text-soft">No members match this search.</li>}
       </ul>
-      <div className="mt-3 flex items-center gap-2">
-        <Button kind="primary" size="sm" disabled={!chosen.length} onClick={() => onPick(chosen)}>Confirm</Button>
-        <Button kind="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-        {chosen.length > 0 && (
-          <span className={`num text-xs ${total === amount ? "text-pine" : "text-amber"}`}>
-            {money(total)} owed · transfer is {money(amount)}
-          </span>
+      <div className="perforation" aria-hidden="true" />
+      {!!chosen.length && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {chosen.map((id) => (
+            <Button key={id} size="sm" aria-label={`Remove ${member.get(id)?.name}`} onClick={() => { toggle(id); search.current?.focus(); }}>
+              {member.get(id)?.name}<span aria-hidden="true">×</span>
+            </Button>
+          ))}
+        </div>
+      )}
+      <div aria-live="polite" className="my-3">
+        <p className="flex flex-wrap justify-between gap-1">
+          <span>{plural(chosen.length, "member")} selected</span>
+          <span className="num">{money(total)} due · {money(amount)} received</span>
+        </p>
+        {!!chosen.length && total !== amount && (
+          <p className="mt-1 text-amber">
+            The transfer is {money(Math.abs(amount - total))} {amount > total ? "more" : "less"} than the selected dues. Check the difference before confirming.
+          </p>
         )}
       </div>
-    </div>
+      <div className="flex flex-wrap gap-2">
+        <Button kind="primary" size="sm" disabled={!chosen.length || busy} onClick={() => onPick(chosen)}>{busy ? "Saving…" : "Confirm"}</Button>
+        <Button kind="ghost" size="sm" onClick={onCancel}>Cancel</Button>
+      </div>
+    </fieldset>
   );
 }
