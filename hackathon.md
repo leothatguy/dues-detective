@@ -13,14 +13,14 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-23T08:07:04Z
+- **Last updated:** 2026-12-23T09:05:00Z
 
 ## Partner evidence
 
 - **Convex:** the whole backend. The matching engine runs inside the mutation that stores an answer, so the answer and every label that follows from it commit together and reach every open browser at once; a version number on each batch rejects late results (`convex/schema.ts`, `convex/solve.ts`, `convex/answers.ts`, `convex/batches.ts`, `convex/matching.ts`, `convex/crons.ts`)
 - **WorkOS:** AuthKit sign-in for treasurers and one WorkOS organisation per group; the demo needs no sign-in (`convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx`)
-- **Daytona:** a fresh sandbox per run for Google OR-Tools CP-SAT, an independent exact solver that re-proves every label and finds the valid ledger that differs most from the first; it is sent member indexes only (`convex/daytona.ts`, `convex/solve.ts`)
-- **Composio:** writes each frozen report into a new tab of a Google Sheet, with Composio holding the Google sign-in (`convex/sheets.ts`, `convex/reports.ts`)
+- **Daytona:** a fresh sandbox per run for Google OR-Tools CP-SAT, an independent exact solver that re-proves every label and finds the valid ledger that differs most from the first; it is sent member indexes only. On the live site the demo batch comes back as 34 checks, both solvers agreeing (`convex/daytona.ts`, `convex/solve.ts`)
+- **Composio:** writes each frozen report into a new tab of a Google Sheet, with Composio holding the Google sign-in. Demo reports on the live site land in a real sheet, and the report shows a link to its tab (`convex/sheets.ts`, `convex/reports.ts`)
 - **Sentry:** spans and errors for the sandbox and sheet actions, an alert if the two solvers ever disagree, and browser errors (`convex/monitoring.ts`, `src/main.tsx`)
 
 ## What makes it different
@@ -43,7 +43,9 @@ Open the app, press **Try the demo batch** (no sign-in, made-up names). The
 board opens with 42 transfers: 35 placed, 2 that do not matter, 4 that need a
 question, 1 that fits no one. Open **Two ledgers** to see both valid matchings.
 Answer the question: all 4 settle at once. Untick an assumption on the right
-and the labels are worked out again. Write a report and download it.
+and the labels are worked out again. Write a report: it is frozen, can be
+downloaded as CSV, and opens as a new tab in a Google Sheet. The card on the
+right shows what the second solver found, a few seconds after each change.
 
 ## Log
 
@@ -117,3 +119,34 @@ full sign-in by a person, creating a group and uploading a batch have not been
 done yet. The board still says the cross-check has no sandbox key: the Daytona,
 Composio and Sentry keys are not set (`convex.json`, `convex/auth.config.ts`,
 `src/lib/session.tsx`).
+
+### 2026-12-23 - 6a0d847
+Ran the three remaining partner integrations with real keys, on the
+development deployment first and then on the live site.
+
+Daytona: the first live run was refused. Keys made in the Daytona dashboard
+belong to the API that SDK 2.x calls `v0`, and the action was calling `v2`.
+Moved it to `daytona.v0`: the sandbox is created straight from a declared
+image (Python 3.12 with OR-Tools 9.15), which Daytona built in 50 seconds the
+first time and starts in under 3 seconds after that. The sandbox is ephemeral,
+so Daytona removes it even if the action dies before deleting it. On the live
+site the board now reads "CP-SAT re-proved every label in a fresh Daytona
+sandbox: 34 checks. Both agree." (`convex/daytona.ts`).
+
+Composio: connected a Google account through a Composio link and wrote demo
+reports to a real sheet from the live site in 4 to 8 seconds. Read the sheet
+back through Composio to confirm: a tab named after the report number, the
+heading and totals rows, and all 63 member rows with their reasons. Each tab is
+now made only as large as its report (67 rows by 6 columns here, headings
+frozen) so a busy sheet stays far below Google's limit on cells
+(`convex/sheets.ts`).
+
+Sentry: the address is set for the Convex actions and for the browser build. A
+test error thrown in the live page was accepted by Sentry. The spans and errors
+sent from the Convex actions have not yet been looked at in the Sentry project
+itself (`convex/monitoring.ts`, `src/main.tsx`).
+
+The full demo walk-through still passes on the live site with all three on:
+opened in about 2 seconds, 1 answer settled 4 transfers in under a second, no
+console errors. Still not done: a full sign-in by a person, creating a group
+and uploading a batch.
