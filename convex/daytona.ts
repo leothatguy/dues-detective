@@ -13,15 +13,15 @@
  * group's member data never meets another's.
  */
 import { Daytona } from "@daytona/sdk";
-import { ImageBuilder } from "@daytona/sdk/v2";
+import { ImageV0 } from "@daytona/sdk/v0";
 import { v, type Infer } from "convex/values";
 import { env, internalAction } from "./_generated/server";
 import { disagreements, type SolverJob } from "./matching";
 import { flag, watched } from "./monitoring";
 import { vGroup, vVerdict } from "./schema";
 
-const IMAGE = "dues-detective-cpsat";
-const builder = () => ImageBuilder.debianSlim("3.12").pipInstall("ortools==9.15.6755").workdir("/work");
+// Python 3.12 with OR-Tools. Daytona builds this image on first use and keeps the build.
+const image = () => ImageV0.debianSlim("3.12").pipInstall(["ortools==9.15.6755"]).workdir("/work");
 
 type Verdict = Infer<typeof vVerdict>;
 
@@ -31,41 +31,34 @@ export const crossCheck = internalAction({
   handler: async (_ctx, { groups }): Promise<Verdict> =>
     watched("daytona.crossCheck", { groups: groups.length }, async () => {
       const started = Date.now();
-      const daytona = new Daytona({ apiKey: env.DAYTONA_API_KEY });
-      const sandbox = await openSandbox(daytona);
+      // Keys made in the Daytona dashboard belong to the API the SDK calls `v0`.
+      const daytona = new Daytona({ apiKey: env.DAYTONA_API_KEY }).v0;
+      // Ephemeral: if this action dies before the delete below, Daytona removes the sandbox itself.
+      const sandbox = await daytona.create(
+        { image: image(), ephemeral: true, autoStopInterval: 5, labels: { app: "dues-detective" } },
+        { timeout: 480 },
+      );
       try {
-        await sandbox.fs.writeText("/work/cpsat.py", CPSAT);
-        await sandbox.fs.writeText("/work/problem.json", JSON.stringify({ groups }));
-        const run = await sandbox.exec("python /work/cpsat.py /work/problem.json", { timeoutSeconds: 120 });
-        if (run.exitCode !== 0) throw new Error(`CP-SAT exited ${run.exitCode}: ${run.stderr.slice(-400)}`);
-        const out = JSON.parse(run.stdout.trim().split("\n").pop() ?? "{}") as Pick<Verdict, "checks" | "groups">;
+        const files = [
+          { source: Buffer.from(CPSAT), destination: "/work/cpsat.py" },
+          { source: Buffer.from(JSON.stringify({ groups })), destination: "/work/problem.json" },
+        ];
+        // A sandbox that has only just started can refuse its first request, so try twice.
+        await sandbox.fs.uploadFiles(files, 30).catch(() => sandbox.fs.uploadFiles(files, 30));
+        const run = await sandbox.process.executeCommand("python cpsat.py problem.json", "/work", undefined, 120);
+        if (run.exitCode !== 0) throw new Error(`CP-SAT exited ${run.exitCode}: ${run.result.slice(-400)}`);
+        const answer = run.result.trim().split("\n").reverse().find((line) => line.startsWith("{")) ?? "{}";
+        const out = JSON.parse(answer) as Pick<Verdict, "checks" | "groups">;
 
         // Compare the solver's facts with what the TypeScript engine claimed.
         const differ = disagreements(groups as SolverJob[], out.groups);
         if (differ.length) await flag("Engine and CP-SAT disagree", { count: differ.length, detail: differ.slice(0, 5).join(" ") });
         return { ms: Date.now() - started, checks: out.checks, groups: out.groups, disagreements: differ };
       } finally {
-        await daytona.v2.delete(sandbox).catch(() => undefined);
+        await daytona.delete(sandbox).catch(() => undefined);
       }
     }),
 });
-
-/** A sandbox with OR-Tools ready. The image is built once and reused by name. */
-async function openSandbox(daytona: Daytona) {
-  const create = () => daytona.v2.create(IMAGE, { waitSeconds: 90, labels: { app: "dues-detective" } });
-  let sandbox;
-  try {
-    sandbox = await create();
-  } catch (error) {
-    // Only a missing image is worth a build. A wrong key or a quota limit is not.
-    if (/Authentication|Forbidden|RateLimit|Connection/.test((error as Error)?.name ?? "")) throw error;
-    const image = await daytona.v2.images.build(builder(), { name: IMAGE });
-    await daytona.v2.images.get(image.id, { wait: "ready", timeoutSeconds: 480 });
-    sandbox = await create();
-  }
-  if (sandbox.state !== "started") await sandbox.wait({ timeoutSeconds: 90 });
-  return sandbox;
-}
 
 /**
  * The model. One boolean per (transfer, option). Each transfer takes exactly
