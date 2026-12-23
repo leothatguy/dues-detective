@@ -1,85 +1,185 @@
 import { useMutation } from "convex/react";
+import { useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { plural } from "../../lib/format";
-import { Card, Switch } from "../ui";
-import { useBoard } from "./context";
+import { Button } from "../ui";
+import { Switch } from "./Controls";
+import { type BoardData, useBoard } from "./context";
 
-/** The two assumptions that are the treasurer's call, and what the second solver said. */
 export function Side() {
-  const { data, token, busy } = useBoard();
+  const { data } = useBoard();
+  return (
+    <aside aria-label="Checks and matching rules" className="min-w-0 divide-y divide-rule text-sm [overflow-wrap:anywhere]">
+      <Check />
+      <Assumptions key={data.batch._id} />
+      <details className="group py-1">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium hover:text-action">
+          How matches work
+          <svg className="shrink-0 group-open:rotate-180" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="m4 7 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </summary>
+        <ul className="list-disc space-y-2 pb-4 pl-4 text-[0.8125rem] leading-relaxed text-soft marker:text-cobalt">
+          <li>Each member can be paid at most once per period.</li>
+          <li>One payment can cover several members of one household.</li>
+          <li>The reference helps identify members. A sender might be paying for someone else.</li>
+          <li>Members are marked paid only when every valid match agrees.</li>
+        </ul>
+      </details>
+    </aside>
+  );
+}
+
+function Assumptions() {
+  const { data: { batch }, token, busy, withWrite } = useBoard();
   const set = useMutation(api.batches.setAssumptions);
-  const a = data.batch.assumptions;
-  const change = (patch: Partial<typeof a>) => void set({ batchId: data.batch._id, demoToken: token, assumptions: { ...a, ...patch } });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [draft, setDraft] = useState<{ version: number; values: typeof batch.assumptions }>();
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+  const stale = draft && draft.version !== batch.version;
+  const values = draft && !stale ? draft.values : batch.assumptions;
+  const disabled = busy || saving;
+
+  const change = (patch: Partial<typeof values>) => {
+    const next = { ...values, ...patch };
+    const unchanged = next.everyTransferIsDues === batch.assumptions.everyTransferIsDues
+      && next.paidInFull === batch.assumptions.paidInFull;
+    setDraft(unchanged ? undefined : { version: batch.version, values: next });
+    setFailed(false);
+    setMessage("");
+  };
+
+  const reset = (text: string) => {
+    setDraft(undefined);
+    setFailed(false);
+    setMessage(text);
+    if (document.activeElement === document.body || heading.current?.parentElement?.contains(document.activeElement)) {
+      heading.current?.focus({ preventScroll: true });
+    }
+  };
+
+  const save = async () => {
+    if (!draft || stale || disabled) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await set({ batchId: batch._id, demoToken: token, assumptions: draft.values });
+      reset("Assumptions saved. The batch has been checked again.");
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div className="space-y-4">
-      <Card className="p-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-faint">Your assumptions</h3>
-        <div className="mt-3 space-y-4">
-          <Switch
-            on={a.everyTransferIsDues} disabled={busy} onChange={(v) => change({ everyTransferIsDues: v })}
-            label="Every transfer is a dues payment"
-            help="Untick if the account also takes other money. A transfer with no usable reference then stops being placed by elimination."
-          />
-          <Switch
-            on={a.paidInFull} disabled={busy} onChange={(v) => change({ paidInFull: v })}
-            label="Amounts are paid in full"
-            help="Untick to allow part payments. A short payment can then be matched, and blank ones get harder to place."
-          />
+    <section className="py-5">
+      <h3 ref={heading} tabIndex={-1} className="mb-4 text-base font-semibold tracking-tight">Your assumptions</h3>
+      <div className="space-y-4">
+        <Switch
+          on={values.everyTransferIsDues} disabled={disabled} onChange={(v) => change({ everyTransferIsDues: v })}
+          label="Every transfer is a dues payment"
+          help="Turn off if this account also receives other money. Transfers with no usable reference can then stay unmatched."
+        />
+        <Switch
+          on={values.paidInFull} disabled={disabled} onChange={(v) => change({ paidInFull: v })}
+          label="Amounts are paid in full"
+          help="Turn off to allow part payments. Smaller amounts may fit more members."
+        />
+      </div>
+      {draft && (!stale || saving) && (
+        <div className="mt-4 border-l-2 border-cobalt pl-3">
+          <p className="text-[0.8125rem] leading-relaxed text-soft" role="status">
+            Applying these changes will recheck the whole batch. Existing answers stay on file.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" kind="primary" disabled={disabled} onClick={() => void withWrite(save)}>
+              {saving ? "Applying…" : "Apply changes"}
+            </Button>
+            <Button size="sm" disabled={saving} onClick={() => reset("Changes cancelled.")}>Cancel</Button>
+          </div>
+          {failed && <p role="alert" className="mt-2 text-sm text-brick">Could not save these changes. Review your settings and try again.</p>}
         </div>
-      </Card>
-      <Check />
-      <Card className="p-5 text-xs leading-5 text-soft">
-        <h3 className="font-semibold uppercase tracking-wider text-faint">Rules it keeps</h3>
-        <ul className="mt-2 list-disc space-y-1 pl-4">
-          <li>A member is paid at most once in the period.</li>
-          <li>One transfer may cover several members of one household.</li>
-          <li>The reference is evidence. The sender's name is only a hint, because a parent or partner often pays.</li>
-          <li>Nobody is marked paid by a guess.</li>
-        </ul>
-      </Card>
-    </div>
+      )}
+      <p role="status" className="text-[0.8125rem] text-soft not-empty:mt-3">
+        {stale && !saving ? "The batch changed. Review the current assumptions before editing again." : message}
+      </p>
+    </section>
   );
+}
+
+function verification(data: BoardData) {
+  const { batch, run } = data;
+  // A prior run can still be the newest one returned by the board query.
+  const current = run?.batchVersion === batch.version ? run : null;
+  if (batch.solvedVersion !== batch.version) {
+    return { title: "Checking this batch…", body: "The labels are updating.", tone: "text-action" };
+  }
+  switch (current?.status) {
+    case "agreed":
+      return {
+        title: "Cross-checked by a second solver",
+        body: "CP-SAT checked the matches independently in Daytona. Both solvers agree.",
+        detail: current.checks !== undefined && current.ms !== undefined
+          ? `${plural(current.checks, "check")} · ${(current.ms / 1000).toFixed(1)} s` : undefined,
+        tone: "text-pine",
+      };
+    case "disagreed":
+      return {
+        title: "The two solvers disagree",
+        body: "Treat the affected labels as unclear. Check the transfers before sending reminders or sharing a report.",
+        tone: "text-brick",
+      };
+    case "running":
+      return {
+        title: "Second solver is checking…",
+        body: "CP-SAT is checking the matches in Daytona. You can keep working.",
+        tone: "text-action",
+      };
+    case "failed":
+      return {
+        title: "Second solver did not answer",
+        body: "Only the built-in check is available for this version.",
+        tone: "text-amber",
+      };
+    default:
+      return {
+        title: "Checked by the built-in engine",
+        body: current?.status === "skipped" && current.detail
+          ? current.detail
+          : "The built-in engine checks which payments can fit together across the whole batch.",
+        tone: "text-ink",
+      };
+  }
 }
 
 function Check() {
   const { data } = useBoard();
-  const run = data.run;
-  const current = run && run.batchVersion === data.batch.version;
-  let tone = "border-rule", title = "Checked by the built-in engine", body = "Every valid matching was examined inside the same transaction as your last answer.";
-  if (run && current && run.status === "agreed") {
-    tone = "border-pine/30 bg-pine-soft/40";
-    title = "Cross-checked by a second solver";
-    body = `CP-SAT re-proved every label in a fresh Daytona sandbox: ${plural(run.checks ?? 0, "check")} in ${((run.ms ?? 0) / 1000).toFixed(1)} s. Both agree.`;
-  } else if (run && current && run.status === "disagreed") {
-    tone = "border-brick/40 bg-brick-soft/50";
-    title = "The two solvers disagree";
-    body = "This has been reported. Treat the labels in the affected group as unclear until it is resolved.";
-  } else if (run && run.status === "running") {
-    tone = "border-amber/30 bg-amber-soft/40";
-    title = "Second solver is checking…";
-    body = "CP-SAT is re-proving the labels in a Daytona sandbox. The board is already usable.";
-  } else if (run && current && run.status === "failed") {
-    title = "Second solver did not answer";
-    body = "The built-in check still stands. The sandbox run failed and has been reported.";
-  } else if (run && run.status === "skipped") {
-    body = run.detail ?? body;
-  } else if (!data.batch.complete) {
-    tone = "border-amber/30 bg-amber-soft/40";
-    title = "One group is too large to check in full here";
-    body = "It is treated as unclear until the second solver reports.";
-  }
+  const check = verification(data);
+  const { ledgers, version, complete } = data.batch;
+  const incomplete = !complete && (data.members.some((m) => !m.mark?.checked) || data.transfers.some((t) => !t.mark?.checked));
+
   return (
-    <Card className={`p-5 ${tone}`}>
-      <h3 className="text-sm font-semibold">{title}</h3>
-      <p className="mt-1 text-xs leading-5 text-soft">{body}</p>
-      {data.batch.ledgers !== undefined && data.batch.ledgers > 1 && (
-        <p className="mt-2 text-xs text-soft">
-          {data.batch.question
-            ? <>The largest unclear group can balance in <span className="num text-ink">{data.batch.ledgers}</span> ways.</>
-            : <>One group can still balance in <span className="num text-ink">{data.batch.ledgers}</span> ways, but the same members are paid in each, so there is nothing to ask.</>}
+    <section aria-label="Verification" className="pb-5">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="kicker">Verification</span>
+        <span className="num text-xs text-soft">v{version}</span>
+      </div>
+      <div role="status">
+        <h3 className={`text-base leading-snug font-semibold tracking-tight ${check.tone}`}>{check.title}</h3>
+        <p className="mt-1 text-[0.8125rem] leading-relaxed text-soft">{check.body}</p>
+        {check.detail && <p className="num mt-2 text-xs text-soft">{check.detail}</p>}
+        {incomplete && (
+          <p className="mt-2 text-[0.8125rem] text-amber">Some groups are too large to check in full. Treat their unresolved payments as uncertain.</p>
+        )}
+      </div>
+      {ledgers !== undefined && ledgers > 1 && (
+        <p className="mt-3 text-[0.8125rem] leading-relaxed text-soft">
+          One set of linked transfers can balance in <strong className="font-medium text-ink">{ledgers} ways</strong>.
         </p>
       )}
-    </Card>
+    </section>
   );
 }
