@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-23T09:30:00Z
+- **Last updated:** 2026-12-23T16:23:29Z
 
 ## Partner evidence
 
@@ -25,9 +25,9 @@
 
 ## What makes it different
 
-A transfer marked `GARCIA 105.00` can fit two adults, or three children, of the
-same family. Tools that take the first match mark someone paid who did not pay.
-Dues Detective treats the whole batch as one constraint problem:
+A transfer marked `GARCIA 105.00` could cover three dues of 35.00 on Mill Road
+or two dues of 70.00 and 35.00 on Elm Street. Both totals fit, yet the choice
+changes who still owes dues. Dues Detective checks the whole batch together.
 
 - A match is called certain only when **no other valid matching of the whole batch exists**.
 - Unclear transfers are split into those that change who is paid and those that do not, so the treasurer is asked only about the first kind.
@@ -39,13 +39,18 @@ batch, checked two independent ways.
 
 ## What a judge can check in one minute
 
-Open the app, press **Try the demo batch** (no sign-in, made-up names). The
-board opens with 42 transfers: 35 placed, 2 that do not matter, 4 that need a
-question, 1 that fits no one. Open **Two ledgers** to see both valid matchings.
-Answer the question: all 4 settle at once. Untick an assumption on the right
-and the labels are worked out again. Write a report: it is frozen, can be
-downloaded as CSV, and opens as a new tab in a Google Sheet. The card on the
-right shows what the second solver found, a few seconds after each change.
+1. Press **Try the demo batch**. The fictional club has 63 members and 42
+   transfers. The demo needs no sign-in.
+2. Open **Two ledgers** to see which three members have different payment
+   statuses. Return to **Review** and select Mill Road to preview the match.
+   Diego would still owe 70.00. Select Elm Street and Sofia and Mateo would
+   each owe 35.00.
+3. Press **Confirm match**. Four transfers settle together. The short payment
+   for Priya Patel still needs review. Use **Undo** to try the other answer.
+4. Check the second solver's result in the sidebar or under **Batch details**
+   on a phone. To change an assumption, flip the switch and press **Apply changes**.
+5. Open **Report** and press **Write report** to save a numbered copy. The CSV
+   stays available even if the Google Sheets export fails.
 
 ## Log
 
@@ -178,3 +183,15 @@ Two faults found and fixed on the way:
   recording. It is now set up once per process. On the development deployment
   every run of both actions sent its spans, in fresh and reused processes
   (`convex/monitoring.ts`).
+
+### 2026-12-23 - 36cda6f
+Redesigned the homepage and batch review around the same GARCIA transfer.
+Treasurers can preview a match before saving it, see whose status changed
+and undo the answer. Updated the group list, CSV previews, ledgers, activity
+history and reports.
+
+All 30 tests passed, including the CP-SAT comparisons. Tested the review and
+undo flow in Chromium with fictional data and simulated services. Published
+the frontend to development and then production. All 62 files matched each
+target's build. Checked the homepage, demo and groups routes on both sites.
+The backend was unchanged.
