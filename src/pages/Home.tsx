@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Opening } from "../components/Opening";
 import { Mark } from "../components/ui";
 import { go } from "../lib/router";
+import { useSession } from "../lib/useSession";
 import "./Home.css";
 
 const families = [
@@ -69,11 +70,104 @@ function Example() {
   );
 }
 
-export function Home() {
+const steps = [
+  ["Start with two files", "Upload a CSV of members and what they owe, then the bank export for the same period. Check the columns and preview the rows before saving."],
+  ["Check the whole batch", "Dues Detective checks the amounts and references together. A payment can cover several people in one household. The sender’s name is only a hint."],
+  ["Ask the question that helps most", "When two matches change who owes dues, compare the people affected. Get the answer from the payer or your records, then confirm it. You can undo it in Activity."],
+  ["Keep a record", "Save a numbered report with each member’s status and the reason. Download a CSV or send it to a connected Google Sheet. Later answers won’t change that copy."],
+];
+
+function HowItWorks() {
+  const [selected, setSelected] = useState(0);
   return (
-    <main className="home">
-      <Opening />
-      <Example />
-    </main>
+    <section className="how" aria-labelledby="how-heading">
+      <div className="how-frame">
+        <div className="how-copy">
+          <p className="kicker">How it works</p>
+          <h2 id="how-heading">From bank export<br />to dues report.</h2>
+          {steps.map(([name, text], i) => (
+            <div key={name} className="how-step">
+              <h3>
+                <button aria-expanded={selected === i} aria-controls={`step-${i}`} onClick={() => setSelected(i === selected ? -1 : i)}>
+                  <span className="num">0{i + 1}</span>{name}
+                  <span aria-hidden="true">{selected === i ? "−" : "+"}</span>
+                </button>
+              </h3>
+              <p id={`step-${i}`} hidden={i !== selected}>{text}</p>
+            </div>
+          ))}
+        </div>
+        <FileIllustration step={selected} />
+      </div>
+    </section>
+  );
+}
+
+/** A fictional bank slip, with the club's working copy on top. */
+function FileIllustration({ step }: { step: number }) {
+  const final = step === 3;
+  const slip = [
+    ["Members.csv", "Maya Garcia", "Sofia Garcia", "Mateo Garcia"],
+    ["GARCIA", "Mill Road", "or Elm Street", "One transfer"],
+    ["Who paid?", "Mill Road", "Elm Street", "Ask the payer"],
+    ["Dues report", "Members", "Transfers", "November 2026"],
+  ][Math.max(0, step)];
+  const amounts = [["35.00", "35.00", "35.00"], ["105.00", "105.00", "105.00"], ["?", "?", ""], ["63", "42", ""]][Math.max(0, step)];
+  return (
+    <div className="paper-art" aria-hidden="true">
+      <div className="art-slip art-back">
+        <div className="art-code">Riverside · November</div>
+        <strong>Bank.csv</strong>
+        <div>GARCIA <b>105.00</b></div><div>LEO <b>35.00</b></div>
+        <div>NOVAK <b>35.00</b></div><div>MAYA <b>35.00</b></div>
+      </div>
+      <div className="art-slip art-front">
+        <div className="art-code"><Mark />{final ? "Snapshot" : "Club copy"}</div>
+        <strong key={step} className="rise">{slip[0]}</strong>
+        {slip.slice(1).map((name, i) => <div key={name}>{name}<b>{amounts[i]}</b></div>)}
+        <div className="art-bars" />
+      </div>
+    </div>
+  );
+}
+
+const questions = [
+  ["What do the transfer labels mean?", <>A <strong>placed</strong> transfer covers the same members in every valid match. <strong>Does not matter</strong> means the transfer can move without changing who is paid. <strong>Needs a question</strong> means someone’s status depends on the answer. <strong>Fits no one</strong> means the amount has no match under the current rules.</>],
+  ["What if someone paid part of their dues?", "Under Your assumptions in the batch, turn off “Amounts are paid in full”. You can also tell Dues Detective if your account receives money for things other than dues."],
+  ["Who can see the files I upload?", "Your batches are private to your signed-in account. Remove account numbers before uploading. You can delete a batch from its workspace. If you export a report to Google Sheets, that sheet’s sharing settings apply."],
+  ["Does it contact members or move money?", "No. Dues Detective reads the files you provide. It doesn’t connect to your bank, collect payments or send reminders."],
+  ["Can I try it without signing in?", "Yes. The demo uses a fictional sports club with 63 members and 42 transfers. Your browser gets a private copy, scheduled for deletion after 24 hours."],
+] as const;
+
+export function Home() {
+  const session = useSession();
+  return (
+    <>
+      <main className="home">
+        <Opening />
+        <Example />
+        <HowItWorks />
+        <section className="home-faq" aria-labelledby="faq-heading">
+          <h2 id="faq-heading">Before you<br />get started.</h2>
+          <div>
+            {questions.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+          </div>
+        </section>
+      </main>
+      <footer className="home-footer">
+        <div>
+          <h2>Try the club’s books.</h2>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <button onClick={() => go("/demo")}>Open the demo <span aria-hidden="true">→</span></button>
+            {session.enabled && <button disabled={session.loading} onClick={() => session.signedIn ? go("/groups") : session.signIn()}>{session.signedIn ? "My groups" : "Sign in with your account"}</button>}
+          </div>
+          <div className="footer-links">
+            <span className="flex items-center gap-2 font-bold"><Mark />Dues Detective</span>
+            <span>Built for Build Break on Convex with Daytona, Composio, WorkOS and Sentry.</span>
+            <a href="https://github.com/leothatguy/dues-detective" target="_blank" rel="noreferrer">Source on GitHub ↗</a>
+          </div>
+        </div>
+      </footer>
+    </>
   );
 }
