@@ -26,6 +26,28 @@ describe("the demo batch tells the story the home page promises", () => {
     expect(count(sol.members, (m) => m.ledgerA !== m.ledgerB)).toBe(3);
     expect(count(sol.members, (m) => m.label === "depends")).toBe(3);
   });
+  it("matches the two families and the outstanding dues shown on the home page", () => {
+    const question = sol.question!;
+    expect(demoTransfers.find((t) => t.id === question.transferId)).toMatchObject({
+      date: "2026-11-02", reference: "GARCIA", amount: 10500,
+    });
+    const garcias = demoMembers.filter((member) => member.name.endsWith(" Garcia"));
+    for (const [street, dues, unpaid] of [
+      ["Mill Road", [3500, 3500, 3500], ["Diego Garcia"]],
+      ["Elm Street", [7000, 3500], ["Sofia Garcia", "Mateo Garcia"]],
+    ] as const) {
+      const family = garcias.filter((m) => m.household === `Garcia (${street})`);
+      expect(family.map((m) => m.due)).toEqual(dues);
+      const memberIds = family.map((m) => m.id);
+      expect(question.options.map((o) => new Set(o.memberIds))).toContainEqual(new Set(memberIds));
+      const after = solve({
+        members: demoMembers, transfers: demoTransfers, assumptions: on,
+        answers: [{ kind: "confirm", transferId: question.transferId, memberIds }],
+      });
+      const owing = after.members.filter((m) => m.label === "unpaid").map((m) => m.memberId);
+      expect(garcias.filter((m) => owing.includes(m.id)).map((m) => m.name)).toEqual(unpaid);
+    }
+  });
   it("settles all four unclear transfers with one answer, whichever answer is given", () => {
     const q = sol.question!;
     expect(q.unclearTransfers).toBe(4);
