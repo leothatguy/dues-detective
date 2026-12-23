@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-23T07:01:27Z
+- **Last updated:** 2026-12-23T08:07:04Z
 
 ## Partner evidence
 
@@ -100,12 +100,20 @@ the local backend: the demo opened in under a second, 1 answer settled 4
 transfers, and there were no console errors. An answer given in one tab showed
 in a second tab in about half a second with no reload.
 
-### 2026-12-23 - 16635ed
+### 2026-12-23 - 29b6225
 Deployed to Convex cloud. The backend runs on the production deployment and the
 built React app is served from the same deployment by the Static Hosting
 component, so there is no second host. Walked the demo path on the live address
 in a headless browser: the demo opened in about 2 seconds, 1 answer settled 4
 transfers and showed in under a second, the report was written, and there were
-no console errors. On the live site sign-in is still switched off and the board
-says the cross-check has no sandbox key, because the WorkOS, Daytona, Composio
-and Sentry keys are not set yet (`convex/convex.config.ts`, `package.json`).
+no console errors (`convex/convex.config.ts`, `package.json`).
+
+Switched on WorkOS sign-in on the live site. A WorkOS AuthKit environment was
+created through the Convex integration, its client id and key were set on the
+deployments, and its redirect addresses and allowed origins are set from
+`convex.json` on each push. Checked in a headless browser that the sign-in
+button appears and reaches the hosted AuthKit page with no redirect error. A
+full sign-in by a person, creating a group and uploading a batch have not been
+done yet. The board still says the cross-check has no sandbox key: the Daytona,
+Composio and Sentry keys are not set (`convex.json`, `convex/auth.config.ts`,
+`src/lib/session.tsx`).
