@@ -1,11 +1,14 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import type { Id } from "../convex/_generated/dataModel";
 import { Navigation } from "./components/Navigation";
+import { Button, Mark } from "./components/ui";
 import { usePath } from "./lib/router";
-import { BoardPage, DemoPage } from "./pages/Board";
-import { Groups } from "./pages/Groups";
 import { Home } from "./pages/Home";
-import { Upload } from "./pages/Upload";
+
+const BoardPage = lazy(() => import("./pages/Board").then((page) => ({ default: page.BoardPage })));
+const DemoPage = lazy(() => import("./pages/Board").then((page) => ({ default: page.DemoPage })));
+const Groups = lazy(() => import("./pages/Groups").then((page) => ({ default: page.Groups })));
+const Upload = lazy(() => import("./pages/Upload").then((page) => ({ default: page.Upload })));
 
 export default function App() {
   const path = usePath();
@@ -27,7 +30,25 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <Navigation />
-      <main>{workspace}</main>
+      <main>
+        <Suspense fallback={<div className="workspace-frame text-soft" role="status">Opening workspace…</div>}>
+          {workspace}
+        </Suspense>
+      </main>
+    </div>
+  );
+}
+
+export function Crashed() {
+  return (
+    <div className="mx-auto max-w-lg px-6 py-24 text-center">
+      <span className="mb-5 inline-flex text-cobalt"><Mark /></span>
+      <h1 className="page-title">This page couldn’t load.</h1>
+      <p className="mt-3 text-soft">Reload the page and check your last change before trying it again.</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Button kind="primary" onClick={() => window.location.reload()}>Reload</Button>
+        <a className="control control-quiet" href="/">Back home</a>
+      </div>
     </div>
   );
 }

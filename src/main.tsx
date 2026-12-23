@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/react";
 import { ConvexReactClient } from "convex/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import App, { Crashed } from "./App";
 import "./index.css";
 import { Providers } from "./lib/session";
 
@@ -20,16 +20,6 @@ if (dsn) {
 }
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
-
-function Crashed() {
-  return (
-    <div className="mx-auto max-w-lg px-6 py-24 text-center">
-      <h1 className="font-display text-3xl">Something broke on this page.</h1>
-      <p className="mt-3 text-soft">It has been reported. Your batch is safe: nothing is lost by reloading.</p>
-      <button className="mt-6 rounded-lg bg-pine px-4 py-2 font-medium text-paper" onClick={() => window.location.reload()}>Reload</button>
-    </div>
-  );
-}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
