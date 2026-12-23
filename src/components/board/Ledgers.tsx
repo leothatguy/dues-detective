@@ -1,74 +1,131 @@
 import { money, plural, shortDate } from "../../lib/format";
 import { STATUS } from "../../lib/labels";
-import { useBoard, who } from "./context";
+import { type TransferRow, useBoard, who } from "./context";
+import "./Registers.css";
 
-/** Two valid ways to match the same transfers, side by side, and the members they disagree on. */
+/** Keep the reference fixed and compare both allocations on the same line. */
 export function Ledgers() {
-  const ctx = useBoard();
-  const { data } = ctx;
-  const rows = data.transfers.filter((t) => t.mark && t.mark.ledgerA !== undefined && t.mark.ledgerB !== undefined && t.mark.ledgerA !== t.mark.ledgerB);
-  const moved = data.members.filter((m) => m.mark && m.mark.ledgerA !== m.mark.ledgerB);
-
-  if (!rows.length) {
-    return (
-      <div className="px-1 py-10 text-center">
-        <h3 className="font-display text-xl">Only one valid ledger is left.</h3>
-        <p className="mx-auto mt-2 max-w-md text-sm text-soft">Every transfer now goes to the same member in every valid matching, so there is nothing to compare.</p>
-      </div>
-    );
-  }
-
-  const side = (which: "A" | "B") => (
-    <div className={`rounded-2xl border p-4 ${which === "A" ? "border-pine/25 bg-pine-soft/40" : "border-plum/25 bg-plum-soft/40"}`}>
-      <h3 className={`font-display text-lg ${which === "A" ? "text-pine" : "text-plum"}`}>Ledger {which}</h3>
-      <ul className="mt-3 space-y-2.5">
-        {rows.map((t) => {
-          const o = t.mark!.options[which === "A" ? t.mark!.ledgerA! : t.mark!.ledgerB!];
-          return (
-            <li key={t._id} className="rounded-xl border border-rule bg-sheet px-3 py-2.5 text-sm">
-              <span className="flex items-baseline justify-between gap-3 text-xs text-soft">
-                <span><span className="num">{t.reference || "(blank)"}</span> · {shortDate(t.date)}</span>
-                <span className="num text-ink">{money(t.amount)}</span>
-              </span>
-              <span className="mt-1 block font-medium">{o ? who(ctx, o.memberIds, o.part) : "Unknown"}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+  const { data } = useBoard();
+  const { batch, transfers, members } = data;
+  const rows = transfers.filter(({ mark }) =>
+    mark && mark.ledgerA != null && mark.ledgerB != null && mark.ledgerA !== mark.ledgerB,
   );
+  const moved = members.filter((m) => m.mark && m.mark.ledgerA !== m.mark.ledgerB);
+  const first = rows.find((t) => t._id === batch.question?.transferId) ?? rows[0];
+  const group = first?.mark?.group;
+  const linked = rows.filter((t) => t !== first && group != null && t.mark?.group === group);
+  const other = rows.filter((t) => t !== first && (group == null || t.mark?.group !== group));
+  const unmatched = transfers.filter((t) => t.mark?.label === "fitsNoOne").length;
+  const conflicts = transfers.filter((t) => t.mark?.label === "conflict").length;
+  const incomplete = !batch.complete || transfers.some((t) => !t.mark?.checked);
+  const unresolved = members.some((m) => m.mark?.label === "depends");
 
   return (
-    <div className="px-1 py-5">
-      <p className="max-w-2xl text-sm leading-relaxed text-soft">
-        Both of these match every transfer and break no rule. A tool that takes the first member who fits would silently pick one.
-        {moved.length > 0 ? ` They disagree on ${plural(moved.length, "member")}.` : " The same people are paid in both, so the choice does not matter."}
-      </p>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">{side("A")}{side("B")}</div>
-
-      {moved.length > 0 && (
-        <div className="mt-6">
-          <h3 className="font-display text-lg">Who it changes</h3>
-          <table className="mt-2 w-full max-w-2xl border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-rule-strong text-left text-xs uppercase tracking-wider text-faint">
-                <th className="py-2 font-medium">Member</th>
-                <th className="py-2 font-medium text-pine">In Ledger A</th>
-                <th className="py-2 font-medium text-plum">In Ledger B</th>
-              </tr>
-            </thead>
-            <tbody>
-              {moved.map((m) => (
-                <tr key={m._id} className="border-b border-rule">
-                  <td className="py-2.5">{m.name} <span className="num text-xs text-faint">{money(m.due)}</span></td>
-                  <td className={`py-2.5 ${m.mark!.ledgerA === "unpaid" ? "text-brick" : "text-pine"}`}>{STATUS[m.mark!.ledgerA]}</td>
-                  <td className={`py-2.5 ${m.mark!.ledgerB === "unpaid" ? "text-brick" : "text-plum"}`}>{STATUS[m.mark!.ledgerB]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="records space-y-5">
+      <header>
+        <h3 className="text-2xl font-semibold tracking-tight">
+          {moved.length ? "Who it changes" : first ? "Same people, different transfers" : "No differences to compare"}
+        </h3>
+        <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-soft">
+          {moved.length
+            ? `These two ledgers differ on ${plural(moved.length, "member")}. Compare who would still owe dues after counting the other transfers.`
+            : first
+              ? "The transfers below go to different members, but each member’s payment status stays the same in these two ledgers."
+              : unresolved || incomplete
+                ? "Some payments are still uncertain. Review the open questions before following up."
+                : "There are no alternative allocations to show for the matched transfers."}
+        </p>
+      </header>
+      {(incomplete || unmatched > 0 || conflicts > 0) && (
+        <div className="space-y-1 border-l-2 border-amber pl-3 text-sm text-soft">
+          {incomplete && <p>The check is incomplete. There may be other ways to match these payments.</p>}
+          {unmatched > 0 && <p>{plural(unmatched, "transfer")} {unmatched === 1 ? "fits" : "fit"} no one and {unmatched === 1 ? "is" : "are"} outside this comparison.</p>}
+          {conflicts > 0 && <p>Review {plural(conflicts, "conflicting transfer")} in Transfers.</p>}
         </div>
       )}
+      {first && <LedgerLine transfer={first} featured />}
+      {moved.length > 0 && (
+        <table className="records-table">
+          <caption className="sr-only">Members whose payment status differs between the two ledgers</caption>
+          <thead>
+            <tr>
+              <th scope="col">Member</th>
+              <th scope="col">Ledger A</th>
+              <th scope="col">Ledger B</th>
+            </tr>
+          </thead>
+          <tbody>
+            {moved.map((m) => (
+              <tr key={m._id}>
+                <th scope="row">
+                  <span className="font-medium">{m.name}</span>
+                  <span className="num block text-xs text-soft">{money(m.due)} due</span>
+                </th>
+                {[m.mark!.ledgerA, m.mark!.ledgerB].map((status, index) => (
+                  <td key={index}>
+                    <span className="records-status" data-tone={status === "paid" ? "pine" : status === "partPaid" ? "amber" : "brick"}>
+                      {STATUS[status]}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {!!linked.length && <Differences rows={linked} title="Linked transfers" />}
+      {!!other.length && <Differences rows={other} title="Other differences" />}
+    </div>
+  );
+}
+
+function Differences({ rows, title }: { rows: TransferRow[]; title: string }) {
+  return (
+    <section>
+      <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+      {rows.every((t) => t.mark?.label === "doesNotMatter" && t.mark.checked) && (
+        <p className="text-sm text-soft">These transfers can switch places without changing who paid.</p>
+      )}
+      <ul className="mt-3 divide-y divide-rule border-y border-rule-strong">
+        {rows.map((t) => <li key={t._id}><LedgerLine transfer={t} /></li>)}
+      </ul>
+    </section>
+  );
+}
+
+function LedgerLine({ transfer, featured = false }: { transfer: TransferRow; featured?: boolean }) {
+  const ctx = useBoard();
+  const { date, reference, amount, mark } = transfer;
+  if (!mark || mark.ledgerA == null || mark.ledgerB == null) return null;
+
+  return (
+    <div className={featured ? "records-pair records-featured" : "records-pair"}>
+      <div className="records-reference">
+        <span className="num font-medium">{reference || "No reference"}</span>
+        <span className="text-xs">{shortDate(date)}</span>
+        <span className="num ml-auto font-medium">{money(amount)}</span>
+      </div>
+      <div className="records-allocations">
+        {[mark.ledgerA, mark.ledgerB].map((index, side) => {
+          const option = mark.options[index];
+          const people = option?.memberIds.map((id) => ctx.member.get(id));
+          const household = people?.[0]?.household;
+          return (
+            <div key={side}>
+              <p className="text-xs font-medium text-soft">Ledger {side ? "B" : "A"}</p>
+              <p className="mt-1 font-medium">{option ? who(ctx, option.memberIds, option.part) : "Unknown"}</p>
+              {featured && household && people?.every((m) => m?.household === household) && (
+                <p className="mt-1 text-sm text-soft">{household}</p>
+              )}
+              {featured && people && people.length > 1 && (
+                <p className="num mt-2 text-xs text-action">
+                  {people.map((m) => m ? money(m.due) : "?").join(" + ")} due
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
