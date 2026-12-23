@@ -136,6 +136,7 @@ npm test
 - The demo uses invented names. Each visitor gets a private copy, deleted after 24 hours.
 - An uploaded batch is visible only to the signed-in treasurer who uploaded it, and can be deleted with everything attached to it.
 - The sandbox never receives names, amounts or references.
+- Error reports from the browser tell Sentry not to record the visitor's IP address.
 - Member lists and bank rows are personal data. Remove account numbers before you upload.
 
 ## Limits
