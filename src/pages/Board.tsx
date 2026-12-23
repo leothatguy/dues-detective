@@ -1,21 +1,27 @@
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ConvexError } from "convex/values";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { Activity } from "../components/board/Activity";
-import { Board, type BoardContext } from "../components/board/context";
+import { Board, useBoard, type BoardContext, type BoardData } from "../components/board/context";
+import { Tabs } from "../components/board/Controls";
 import { Ledgers } from "../components/board/Ledgers";
 import { Members } from "../components/board/Members";
-import { Question } from "../components/board/Question";
+import { LatestAnswer, Question } from "../components/board/Question";
 import { Report } from "../components/board/Report";
+import { choiceKey, reviewOptions } from "../components/board/review";
 import { Side } from "../components/board/Side";
 import { Transfers } from "../components/board/Transfers";
-import { Button, Card, Tabs } from "../components/ui";
+import { Button, Mark } from "../components/ui";
 import { demoToken } from "../lib/demo";
+import { money, plural, shortDate } from "../lib/format";
 import { go } from "../lib/router";
 import { useSession } from "../lib/useSession";
+import "./Board.css";
 
-type Tab = "transfers" | "members" | "ledgers" | "report" | "activity";
+type Tab = "review" | "transfers" | "members" | "ledgers" | "report" | "activity";
+type Exception = "fitsNoOne" | "conflict";
 
 /** Reopen the visitor's private demo. Strict Mode may run the effect twice. */
 export function DemoPage() {
@@ -57,115 +63,249 @@ export function BoardPage({ batchId, token, onRestart }: { batchId: Id<"batches"
   const give = useMutation(api.answers.give);
   const undoAnswer = useMutation(api.answers.undo);
   const remove = useMutation(api.batches.remove);
-  const [tab, setTab] = useState<Tab>("transfers");
-  const [pending, setPending] = useState(0);
+  const [tab, setTab] = useState<Tab>("review");
+  const [filter, setFilter] = useState<Exception>();
+  const [details, setDetails] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [previous, setPrevious] = useState<BoardData>();
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const writing = useRef(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+
+  const withWrite = useCallback(async (work: () => Promise<void>) => {
+    if (writing.current) return;
+    writing.current = true;
+    setPending(true);
+    setError("");
+    setMessage("");
+    try {
+      await work();
+    } finally {
+      writing.current = false;
+      setPending(false);
+    }
+  }, []);
 
   const ctx = useMemo<BoardContext | null>(() => {
     if (!data) return null;
-    const run = async (work: () => Promise<unknown>) => {
-      setPending((n) => n + 1); setError("");
-      try { await work(); }
-      catch (e) { setError(e instanceof Error ? e.message.replace(/^.*ConvexError: /s, "").split("\n")[0] : "That did not go through."); }
-      finally { setPending((n) => n - 1); }
-    };
+    const run = (work: () => Promise<number>, undo = false) => withWrite(async () => {
+      try {
+        const version = await work();
+        // Only compare consecutive live versions, never infer a change from an older snapshot.
+        setPrevious(!undo && version === data.batch.version + 1 ? data : undefined);
+        setMessage(undo ? "Answer undone. The batch has been checked again." : "Answer saved.");
+        if (panel.current?.dataset.view === "review") {
+          panel.current.focus({ preventScroll: true });
+          if (panel.current.getBoundingClientRect().top < 65) panel.current.scrollIntoView({ block: "start" });
+        }
+      } catch (e) {
+        setError(e instanceof ConvexError && typeof e.data === "string" ? e.data
+          : "The change could not be saved. Check your connection and the current batch, then try again.");
+      }
+    });
     return {
-      data, token, busy: pending > 0,
+      data, token, busy: pending, withWrite,
       member: new Map(data.members.map((m) => [m._id, m])),
       transfer: new Map(data.transfers.map((t) => [t._id, t])),
       answer: (transferId, kind, memberIds, note) => run(() => give({ batchId, demoToken: token, transferId, kind, memberIds, note })),
-      undo: (answerId) => run(() => undoAnswer({ answerId, demoToken: token })),
+      undo: (answerId) => run(() => undoAnswer({ answerId, demoToken: token }), true),
     };
-  }, [data, token, pending, batchId, give, undoAnswer]);
+  }, [data, token, pending, batchId, give, undoAnswer, withWrite]);
 
-  // A signed-in person's batch reads as missing until their session is back, so wait for that.
   if (data === undefined || (data === null && session.loading)) return <Loading text="Opening the batch…" />;
-  if (data === null || !ctx) {
-    return <Notice title="This batch is not available" body="It may have been deleted, or it belongs to someone else. Demo copies are removed after 24 hours." action={<Button kind="primary" onClick={() => go("/demo")}>Open the demo</Button>} />;
+  if (!data) {
+    return <Notice title="This batch is unavailable" body="It may have been deleted or belong to a different account. Demo copies expire after 24 hours."
+      action={<Button kind="primary" onClick={onRestart ?? (() => go(session.signedIn ? "/groups" : "/demo"))}>
+        {onRestart ? "Start a new demo" : session.signedIn ? "My groups" : "Open the demo"}
+      </Button>} />;
   }
 
-  const count = (label: string) => data.transfers.filter((t) => t.mark?.label === label).length;
-  const members = (labels: string[]) => data.members.filter((m) => m.mark && labels.includes(m.mark.label)).length;
-  const differ = data.members.filter((m) => m.mark && m.mark.ledgerA !== m.mark.ledgerB).length;
-  const stats = [
-    { n: count("placed"), label: "placed", tone: "text-pine" },
-    { n: count("doesNotMatter"), label: "do not matter", tone: "text-slate" },
-    { n: count("needsQuestion"), label: "need a question", tone: "text-amber" },
-    { n: count("fitsNoOne") + count("conflict"), label: "fit no one", tone: "text-brick" },
-  ];
+  const discard = async () => {
+    if (writing.current || !window.confirm("Delete this batch, its member list, reports and answers? This cannot be undone.")) return;
+    await withWrite(async () => {
+      try {
+        await remove({ batchId });
+        go("/groups");
+      } catch {
+        setError("Could not delete the batch. Check your connection and try again.");
+      }
+    });
+  };
 
+  const changeView = (next: Tab, initialFilter?: Exception) => {
+    if (next === tab) return;
+    setFilter(initialFilter);
+    setDetails(false);
+    setTab(next);
+    setMessage("");
+    setError("");
+    document.getElementById(`tab-${next}`)?.focus({ preventScroll: true });
+    if (tabs.current && tabs.current.getBoundingClientRect().top < 65) tabs.current.scrollIntoView({ block: "start" });
+  };
+  const { batch, transfers, members } = data;
+  const disputed = data.run?.batchVersion === batch.version && data.run.status === "disagreed";
   return (
     <Board.Provider value={ctx}>
-      <div className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-6">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-faint">
-              {data.isDemo ? "Demo batch · made-up names · your private copy" : data.orgName}
-            </p>
-            <h1 className="mt-1 font-display text-3xl leading-tight sm:text-4xl">{data.batch.name}</h1>
-            <p className="mt-1 text-sm text-soft">{data.batch.period} · {data.transfers.length} transfers · {data.members.length} members</p>
+      <div className="workspace-frame board-page">
+        <header className="board-heading">
+          <div className="batch-meta">
+            <span className="kicker">{data.isDemo ? "Demo batch" : "Dues batch"}</span>
+            <span>{batch.period}</span>
+            {!data.isDemo && batch.name && batch.name !== data.orgName && <span>{data.orgName}</span>}
+            {data.isDemo && <span className="hidden sm:inline">Fictional club · Private copy</span>}
           </div>
-          <div className="flex gap-2">
-            {onRestart && <Button size="sm" onClick={onRestart}>Start over</Button>}
-            {!data.isDemo && (
-              <Button size="sm" kind="danger" onClick={() => { if (window.confirm("Delete this batch, its member list and every answer? This cannot be undone.")) void remove({ batchId }).then(() => go("/groups")); }}>
-                Delete batch
-              </Button>
-            )}
+          <h1>{batch.name || data.orgName}</h1>
+          <div className="board-actions">
+            {onRestart && <Button size="sm" disabled={pending} onClick={() => {
+              if ((!data.answers.length && !data.reports.length) || window.confirm("Start over with a fresh demo? This replaces your demo answers and reports.")) onRestart();
+            }}>Start over</Button>}
+            {!data.isDemo && <Button size="sm" kind="danger" disabled={pending} onClick={() => void discard()}>Delete batch</Button>}
           </div>
         </header>
-
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {stats.map((s) => (
-            <Card key={s.label} className="px-4 py-3.5">
-              <span className={`num block text-3xl font-medium ${s.tone}`}>{s.n}</span>
-              <span className="text-xs text-soft">{s.label}</span>
-            </Card>
-          ))}
+        <div ref={tabs}>
+          <Tabs<Tab> value={tab} onChange={(id) => changeView(id)} items={[
+            { id: "review", label: "Review" },
+            { id: "transfers", label: "Transfers", count: transfers.length },
+            { id: "members", label: "Members", count: members.length },
+            { id: "ledgers", label: "Two ledgers" },
+            { id: "report", label: "Report", count: data.reports.length || undefined },
+            { id: "activity", label: "Activity", count: data.answers.length || undefined },
+          ]} />
         </div>
-        <p className="mt-3 text-sm text-soft">
-          Members: <strong className="font-medium text-pine">{members(["paid"])} paid for certain</strong>
-          {members(["partPaid"]) > 0 && <>, {members(["partPaid"])} part paid</>}
-          , <strong className="font-medium text-amber">{members(["depends", "conflict"])} undecided</strong>
-          , {members(["unpaid"])} not paid.
-          {differ > 0 && <> Two valid ledgers differ on {differ} of them: <button className="font-medium text-plum underline underline-offset-2" onClick={() => setTab("ledgers")}>compare</button>.</>}
-        </p>
-        {error && <p role="alert" className="mt-3 rounded-lg border border-brick/30 bg-brick-soft px-3 py-2 text-sm text-brick">{error}</p>}
-
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="min-w-0 space-y-6">
-            <Question />
-            <Card className="px-4 pb-2 sm:px-5">
-              <Tabs value={tab} onChange={setTab} items={[
-                { id: "transfers", label: "Transfers", count: data.transfers.length },
-                { id: "members", label: "Members", count: data.members.length },
-                { id: "ledgers", label: "Two ledgers" },
-                { id: "report", label: "Report", count: data.reports.length || undefined },
-                { id: "activity", label: "Activity", count: data.answers.length || undefined },
-              ]} />
-              {tab === "transfers" && <Transfers />}
-              {tab === "members" && <Members />}
-              {tab === "ledgers" && <Ledgers />}
-              {tab === "report" && <Report />}
-              {tab === "activity" && <Activity />}
-            </Card>
+        <button className="summary-toggle" aria-expanded={details} aria-controls="batch-details" onClick={() => setDetails(!details)}>
+          <span>{plural(transfers.length, "transfer")} · {plural(members.length, "member")}</span>
+          <strong>{details ? "Hide details −" : "Batch details +"}</strong>
+        </button>
+        {error && <div role="alert" className="save-error">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
+        {disputed && <p role="alert" className="mt-3 font-medium text-brick">The two checks disagree. Review the affected payments before sending reminders.</p>}
+        <div className="board-layout">
+          <div ref={panel} id="batch-panel" role="tabpanel" tabIndex={-1} aria-labelledby={`tab-${tab}`} data-view={tab}>
+            <div role="status" className={tab === "review" && message === "Answer saved." ? "sr-only" : "text-sm font-medium text-pine empty:hidden mb-3"}>{message}</div>
+            {tab === "review" && <Review previous={previous} disputed={disputed} changeView={changeView} />}
+            {tab === "transfers" && <Transfers initialFilter={filter} />}
+            {tab === "members" && <Members />}
+            {tab === "ledgers" && <Ledgers />}
+            {tab === "report" && <Report />}
+            {tab === "activity" && <Activity />}
           </div>
-          <Side />
+          <div id="batch-details" className={details ? "is-open" : ""}>
+            <Summary />
+            <Side />
+          </div>
         </div>
       </div>
     </Board.Provider>
   );
 }
 
-function Loading({ text }: { text: string }) {
-  return <div className="mx-auto max-w-lg px-6 py-32 text-center text-soft"><div className="mx-auto mb-4 h-6 w-6 animate-spin rounded-full border-2 border-rule-strong border-t-pine" />{text}</div>;
-}
-function Notice({ title, body, action }: { title: string; body: string; action: React.ReactNode }) {
+function Review({ previous, disputed, changeView }: {
+  previous?: BoardData;
+  disputed: boolean;
+  changeView: (next: Tab, filter?: Exception) => void;
+}) {
+  const { data: { batch, transfers }, transfer } = useBoard();
+  if (batch.solvedVersion !== batch.version) return <Loading text="Checking the updated batch…" />;
+
+  const q = batch.question;
+  const options = q ? reviewOptions(q, transfer.get(q.transferId)?.mark ?? null) : [];
+  const incomplete = disputed || !batch.complete || transfers.some((t) => t.mark?.label === "needsQuestion");
+  const exceptions = transfers.filter((t) => t.mark?.label === "fitsNoOne" || t.mark?.label === "conflict");
+  const showSummary = !options.length && (incomplete || !exceptions.length);
+  // Clear the staged selection if a second check removes or reorders the options.
+  const key = [batch.version, q?.transferId, ...options.map(choiceKey)].join("|");
+
   return (
-    <div className="mx-auto max-w-lg px-6 py-28 text-center">
-      <h1 className="font-display text-3xl">{title}</h1>
-      <p className="mt-3 text-soft">{body}</p>
-      <div className="mt-6">{action}</div>
+    <div className="space-y-5">
+      <LatestAnswer previous={previous} />
+      {options.length > 0 && <Question key={key} options={options} compare={() => changeView("ledgers")} />}
+      {showSummary && (
+        <section className="review-end">
+          <div>
+            <h2>{incomplete ? "Some matches still need review" : "Nothing left to ask"}</h2>
+            <p className="mt-1 text-sm text-soft">{incomplete
+              ? "Check the transfers and assumptions before relying on these results."
+              : "You can save a report of the current member statuses."}</p>
+          </div>
+          {incomplete && <Button onClick={() => changeView("transfers")}>Review transfers</Button>}
+        </section>
+      )}
+      {exceptions.length > 0 && <Exceptions rows={exceptions} onInspect={(label) => changeView("transfers", label)} />}
+      {!options.length && <Button onClick={() => changeView("report")}>View report</Button>}
+    </div>
+  );
+}
+
+function Summary() {
+  const { data: { members, transfers } } = useBoard();
+  const count = (label: string) => transfers.filter((t) => t.mark?.label === label).length;
+  const people = (...labels: string[]) => members.filter((m) => m.mark && labels.includes(m.mark.label)).length;
+  const stats = [
+    ["Placed", count("placed"), "bg-cobalt"],
+    ["Does not matter", count("doesNotMatter"), "bg-rule-strong"],
+    ["Needs a question", count("needsQuestion"), "bg-amber"],
+    ["Fits no one", count("fitsNoOne"), "bg-brick"],
+    ["Conflict", count("conflict"), "bg-brick"],
+    ["Not dues", count("notDues"), "bg-slate"],
+  ] as const;
+  return (
+    <section className="batch-stats">
+      <h2 className="flex items-baseline justify-between gap-2 font-semibold">Transfers<span className="num text-sm">{transfers.length}</span></h2>
+      <div aria-hidden="true" className="my-4 flex h-2 gap-px overflow-hidden rounded-sm">
+        {stats.map(([label, n, color]) => n > 0 && <span key={label} className={color} style={{ flexGrow: n }} />)}
+      </div>
+      <dl>
+        {stats.map(([label, n, color], i) => (n > 0 || i < 4) && (
+          <div key={label} className="flex items-center gap-2 py-1 text-sm">
+            <span className={`size-2 shrink-0 rounded-sm ${color}`} aria-hidden="true" />
+            <dt className="flex-1 text-soft">{label}</dt>
+            <dd className="num font-medium">{n}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="perforation my-4" />
+      <h3 className="flex items-baseline justify-between gap-2 font-semibold">Members<span className="num text-sm">{members.length}</span></h3>
+      <p className="mt-2 text-sm leading-relaxed text-soft">
+        <span>{people("paid")} paid for certain</span> · {people("partPaid") > 0 && <>{people("partPaid")} part paid · </>}
+        <span>{people("depends", "conflict")} undecided</span> · {people("unpaid")} not paid
+      </p>
+    </section>
+  );
+}
+
+function Exceptions({ rows: exceptions, onInspect }: { rows: BoardData["transfers"]; onInspect: (label: Exception) => void }) {
+  return (
+    <section className="exceptions">
+      <h3 className="font-semibold">{plural(exceptions.length, "transfer")} to review separately</h3>
+      {(["fitsNoOne", "conflict"] as const).map((label) => {
+        const rows = exceptions.filter((t) => t.mark?.label === label);
+        if (!rows.length) return null;
+        const first = rows[0];
+        return (
+          <button key={label} onClick={() => onInspect(label)}>
+            <span>{first.reference || "Blank reference"} · {shortDate(first.date)} · <span className="num">{money(first.amount)}</span>
+              {rows.length > 1 && ` and ${rows.length - 1} more`}</span>
+            <strong>{label === "fitsNoOne" ? "Fits no one" : "Conflict"} →</strong>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+function Loading({ text }: { text: string }) {
+  return <div role="status" className="batch-loading"><Mark />{text}</div>;
+}
+
+function Notice({ title, body, action }: { title: string; body: string; action: ReactNode }) {
+  return (
+    <div className="workspace-frame">
+      <div className="mx-auto max-w-xl py-20 text-center">
+        <h1 className="page-title">{title}</h1>
+        <p className="mt-4 text-soft">{body}</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-2">{action}<Button kind="ghost" onClick={() => go("/")}>Back home</Button></div>
+      </div>
     </div>
   );
 }

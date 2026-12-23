@@ -15,6 +15,8 @@ export type BoardContext = {
   member: Map<Id<"members">, MemberRow>;
   transfer: Map<Id<"transfers">, TransferRow>;
   busy: boolean;
+  /** A report or an edit must finish before another change can begin. */
+  withWrite: (work: () => Promise<void>) => Promise<void>;
   /** Store an answer. The board re-labels in the same transaction. */
   answer: (transferId: Id<"transfers">, kind: AnswerKind, memberIds: Id<"members">[], note?: string) => Promise<void>;
   undo: (answerId: Id<"answers">) => Promise<void>;
