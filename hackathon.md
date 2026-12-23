@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-23T10:05:00Z
+- **Last updated:** 2026-12-23T09:30:00Z
 
 ## Partner evidence
 
