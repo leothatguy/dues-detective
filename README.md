@@ -102,6 +102,18 @@ Set on the Convex deployment with `npx convex env set NAME value`:
 Set in `.env.local` for the browser: `VITE_CONVEX_URL` (written by
 `npx convex dev`), `VITE_WORKOS_CLIENT_ID`, `VITE_SENTRY_DSN`.
 
+What each key has to be allowed to do:
+
+- **Daytona:** a key made in the Daytona dashboard with `write:sandboxes` and
+  `delete:sandboxes`. Nothing else is used.
+- **Composio:** the code runs two Google Sheets tools, reads tools and
+  toolkits, and reads and creates auth configs and connected accounts. The
+  Google account for demo reports is connected once through a Composio link,
+  for the Composio user named in `DEMO_SHEET_USER` (`dues-detective-demo` if
+  unset).
+- **Sentry:** one project. The same address serves the Convex actions
+  (`SENTRY_DSN`) and the browser (`VITE_SENTRY_DSN`).
+
 ## Tests
 
 ```bash
