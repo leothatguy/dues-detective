@@ -1,0 +1,69 @@
+.files-sheet {
+  padding: clamp(1rem, 2vw, 1.75rem);
+  min-width: 0;
+}
+.files-field {
+  min-height: 44px;
+  background-color: var(--color-sheet);
+  border: 1px solid var(--color-rule-strong);
+  border-radius: .625rem;
+  padding: .55rem .75rem;
+  color: var(--color-ink);
+  font-size: 1rem;
+  line-height: 1.4;
+  min-width: 0;
+}
+.files-field:hover:not(:disabled) { border-color: var(--color-soft); }
+.files-field:focus-visible { border-color: var(--color-cobalt); }
+.files-field::placeholder { color: var(--color-faint); }
+.files-field[aria-invalid="true"] { border-color: var(--color-brick); }
+.files-field:disabled { color: var(--color-soft); background: var(--color-paper); }
+.files-drop {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 9rem;
+  gap: .35rem;
+  padding: 1rem;
+  border: 1px dashed var(--color-rule-strong);
+  background: var(--color-paper);
+  border-radius: .625rem;
+  text-align: center;
+  cursor: pointer;
+}
+.files-drop.has-table { min-height: 5rem; padding-block: .625rem; }
+.files-drop:not(:has(:disabled)):is(:hover, :focus-within, .dragging) {
+  border-color: var(--color-cobalt);
+  background: var(--color-tint);
+}
+.files-drop:focus-within { outline: 3px solid var(--color-cobalt); outline-offset: 3px; }
+.files-drop:has(:disabled) { cursor: wait; }
+.files-map {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: .625rem;
+  font-size: .875rem;
+}
+.files-preview summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: .625rem;
+  font-size: .9rem;
+  color: var(--color-action);
+  font-weight: 550;
+}
+.files-preview li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  padding-block: .55rem;
+  font-size: .875rem;
+}
+.files-preview li > span:first-child { flex: 1 1 7rem; min-width: 0; }
+.files-preview li + li { border-top: 1px solid var(--color-rule); }
+@media (max-width: 26rem) {
+  .files-map { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+}
