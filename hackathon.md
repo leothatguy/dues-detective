@@ -13,12 +13,12 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-23T09:05:00Z
+- **Last updated:** 2026-12-23T10:05:00Z
 
 ## Partner evidence
 
 - **Convex:** the whole backend. The matching engine runs inside the mutation that stores an answer, so the answer and every label that follows from it commit together and reach every open browser at once; a version number on each batch rejects late results (`convex/schema.ts`, `convex/solve.ts`, `convex/answers.ts`, `convex/batches.ts`, `convex/matching.ts`, `convex/crons.ts`)
-- **WorkOS:** AuthKit sign-in for treasurers and one WorkOS organisation per group; the demo needs no sign-in (`convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx`)
+- **WorkOS:** AuthKit sign-in for treasurers and one WorkOS organisation per group; the demo needs no sign-in. Checked on the live site with a test user: sign-in, a group with its WorkOS organisation and admin membership, upload, answers and a report (`convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx`)
 - **Daytona:** a fresh sandbox per run for Google OR-Tools CP-SAT, an independent exact solver that re-proves every label and finds the valid ledger that differs most from the first; it is sent member indexes only. On the live site the demo batch comes back as 34 checks, both solvers agreeing (`convex/daytona.ts`, `convex/solve.ts`)
 - **Composio:** writes each frozen report into a new tab of a Google Sheet, with Composio holding the Google sign-in. Demo reports on the live site land in a real sheet, and the report shows a link to its tab (`convex/sheets.ts`, `convex/reports.ts`)
 - **Sentry:** spans and errors for the sandbox and sheet actions, an alert if the two solvers ever disagree, and browser errors (`convex/monitoring.ts`, `src/main.tsx`)
@@ -150,3 +150,31 @@ The full demo walk-through still passes on the live site with all three on:
 opened in about 2 seconds, 1 answer settled 4 transfers in under a second, no
 console errors. Still not done: a full sign-in by a person, creating a group
 and uploading a batch.
+
+### 2026-12-23 - ff0885d
+Walked the signed-in path on the live site in a browser, with a test user made
+through the WorkOS API (so the email check of a first sign-up was not part of
+it). Sign-in through the hosted AuthKit page worked and Convex accepted the
+token. Creating a group also created its WorkOS organisation with the user as
+admin. The upload page read the two sample files, guessed every column, and
+the batch opened in about a second with the same labels as the demo: 35 placed,
+2 that do not matter, 4 that need a question, 1 that fits no one. An answer
+settled 4 transfers, the second solver agreed (38 checks), the report was
+written under the user's name, and the activity list named who answered. A
+visitor with no session saw "This batch is not available". Deleting the batch
+removed its rows. Starting the Google connection for a group returned a
+Composio link; finishing it needs a Google account and was not done.
+
+Two faults found and fixed on the way:
+
+- A reload signed the person out. WorkOS keeps the session in memory unless the
+  app has its own sign-in domain. After a reload the app now goes through the
+  hosted sign-in page once and returns to the same page, signed in; no token is
+  stored in the browser. The board and upload pages wait for that before saying
+  a batch is missing (`src/lib/session.tsx`, `src/pages/Board.tsx`,
+  `src/pages/Upload.tsx`).
+- Only the first action in a process reached Sentry. Convex reuses a process
+  for later actions, and setting Sentry up a second time there stopped it
+  recording. It is now set up once per process. On the development deployment
+  every run of both actions sent its spans, in fresh and reused processes
+  (`convex/monitoring.ts`).
