@@ -3,17 +3,17 @@
 - **Project:** Dues Detective
 - **Event:** Build Break
 - **What it does:** Matches a club's bank transfers to its member list, shows every way the books could balance, and asks the treasurer the one question that settles the most members instead of guessing who paid.
-- **Live app:** not deployed
+- **Live app:** https://kindhearted-bullfrog-31.convex.site
 - **Repo:** https://github.com/leothatguy/dues-detective
-- **Frontend:** not deployed
-- **Convex deployment:** not deployed
+- **Frontend:** Convex static hosting
+- **Convex deployment:** https://kindhearted-bullfrog-31.convex.cloud
 - **Components:** @convex-dev/workflow, @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, workos, daytona, composio, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, crons, scheduled functions, realtime queries, registered components, typed environment variables
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-22T17:06:52Z
+- **Last updated:** 2026-12-23T07:01:27Z
 
 ## Partner evidence
 
@@ -99,3 +99,13 @@ dev server and against the production build served by Convex static hosting on
 the local backend: the demo opened in under a second, 1 answer settled 4
 transfers, and there were no console errors. An answer given in one tab showed
 in a second tab in about half a second with no reload.
+
+### 2026-12-23 - 16635ed
+Deployed to Convex cloud. The backend runs on the production deployment and the
+built React app is served from the same deployment by the Static Hosting
+component, so there is no second host. Walked the demo path on the live address
+in a headless browser: the demo opened in about 2 seconds, 1 answer settled 4
+transfers and showed in under a second, the report was written, and there were
+no console errors. On the live site sign-in is still switched off and the board
+says the cross-check has no sandbox key, because the WorkOS, Daytona, Composio
+and Sentry keys are not set yet (`convex/convex.config.ts`, `package.json`).
