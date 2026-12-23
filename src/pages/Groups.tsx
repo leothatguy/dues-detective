@@ -57,8 +57,16 @@ function Group({ org }: { org: Org }) {
   const confirm = useAction(api.sheets.confirm);
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
+  const [signInUrl, setSignInUrl] = useState("");
   const orgId: Id<"orgs"> = org._id;
   const tell = (work: Promise<unknown>, ok: string) => work.then(() => setNote(ok)).catch((e: unknown) => setNote(e instanceof Error ? e.message.replace(/^.*ConvexError: /s, "").split("\n")[0] : "That did not work."));
+
+  // The address arrives a few seconds after the click, and a browser may refuse
+  // to open a tab that late. Keep it, so the page can show it as a link too.
+  const start = () => connect({ orgId }).then((url) => {
+    if (url.startsWith("https://")) setSignInUrl(url);
+    window.open(url, "_blank", "noopener");
+  });
 
   return (
     <Card className="p-6">
@@ -86,7 +94,7 @@ function Group({ org }: { org: Org }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {org.sheetConnected ? <Chip tone="pine">Google connected</Chip> : (
             <>
-              <Button size="sm" onClick={() => void tell(connect({ orgId }).then((url) => window.open(url, "_blank", "noopener")), "Finish in the new tab, then press “I have connected”.")}>Connect Google</Button>
+              <Button size="sm" onClick={() => void tell(start(), "Finish in the new tab, then press “I have connected”.")}>Connect Google</Button>
               <Button size="sm" kind="ghost" onClick={() => void tell(confirm({ orgId }).then((ok) => { if (!ok) throw new Error("Not connected yet."); }), "Connected.")}>I have connected</Button>
             </>
           )}
@@ -95,6 +103,11 @@ function Group({ org }: { org: Org }) {
           <Button size="sm" disabled={!link.trim()} onClick={() => void tell(setSheet({ orgId, sheetUrl: link }).then(() => setLink("")), "Sheet linked.")}>Save</Button>
         </div>
         {note && <p className="mt-2 text-xs text-soft">{note}</p>}
+        {signInUrl && !org.sheetConnected && (
+          <p className="mt-1 text-xs text-soft">
+            No new tab? <a href={signInUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-pine underline underline-offset-2">Open the Google sign-in page</a>.
+          </p>
+        )}
       </div>
     </Card>
   );
