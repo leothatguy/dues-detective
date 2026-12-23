@@ -10,14 +10,12 @@
 import * as Sentry from "@sentry/node";
 import { env } from "./_generated/server";
 
-let started = false;
 function sentry(): typeof Sentry | null {
   const dsn = env.SENTRY_DSN;
   if (!dsn) return null;
-  if (!started) {
-    Sentry.init({ dsn, tracesSampleRate: 1, environment: "convex" });
-    started = true;
-  }
+  // Convex reuses a process for later actions, so ask Sentry whether it is
+  // already set up. A second set-up in one process stops it recording.
+  if (!Sentry.getClient()) Sentry.init({ dsn, tracesSampleRate: 1, environment: "convex" });
   return Sentry;
 }
 
