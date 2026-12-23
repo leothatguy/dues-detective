@@ -1,0 +1,177 @@
+.opening {
+  --muted: #b4bed8;
+  --line: #59688b;
+  --gutter: min(5.1vw, 5.5rem);
+  background: var(--color-night);
+  color: var(--color-mist);
+  font-family: var(--font-geist);
+  letter-spacing: -.02em;
+  overflow: clip;
+}
+
+.opening ::selection { color: var(--color-night); background: var(--color-ice); }
+.opening :focus-visible { outline: 3px solid var(--color-ice); outline-offset: 4px; }
+.opening button, .opening a { min-height: 44px; }
+.opening button { transition: color .16s, border-color .16s, background-color .16s; }
+
+.opening-frame {
+  position: relative;
+  max-width: 106rem;
+  margin: auto;
+  min-height: clamp(36rem, 100svh, min(68vw, 67.5rem));
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  grid-template-rows: auto 1fr auto;
+  padding: clamp(1.25rem, 4svh, 3rem) var(--gutter) clamp(1rem, 4svh, 3rem);
+}
+
+.opening-nav, .opening-copy, .opening-compare { grid-column: 1; }
+.opening-links, .opening-actions, .opening-compare {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+
+.opening-links a { font-size: clamp(1.25rem, 1.95vw, 2rem); font-weight: 700; letter-spacing: -.058em; }
+.opening-links a svg { color: var(--color-ice); height: 1.25em; width: 1.25em; }
+.opening-links button {
+  padding: .5rem 1rem;
+  font: 500 .9375rem/1.2 var(--font-geist);
+  letter-spacing: -.02em;
+  background: transparent;
+  color: var(--color-mist);
+  border-radius: 100px;
+  border-color: transparent;
+}
+.opening-links button:last-child:not(.opening-demo) { border-color: var(--line); }
+
+.opening-copy { align-self: center; padding-block: clamp(2.5rem, 7svh, 6rem); }
+.opening h1 {
+  font-size: min(8.8vw, 9.3rem);
+  line-height: .96;
+  letter-spacing: -.061em;
+  font-weight: 660;
+  margin-inline-start: -.045em;
+}
+.opening h1 span { display: block; }
+.opening-intro {
+  margin-top: clamp(1.4rem, 3.6svh, 2.5rem);
+  max-width: 24em;
+  font-size: clamp(1.125rem, 1.65vw, 1.75rem);
+  line-height: 1.36;
+  letter-spacing: -.028em;
+  text-wrap: balance;
+}
+.opening-actions {
+  margin-top: clamp(1.75rem, 4.2svh, 2.75rem);
+  justify-content: flex-start;
+}
+.opening-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .85rem;
+  padding: .94rem 1.35rem;
+  border-radius: .65rem;
+  border: 1px solid var(--line);
+  font-weight: 550;
+  line-height: 1.3;
+}
+.opening-actions .opening-primary { background: var(--color-cobalt); color: white; border-color: var(--color-cobalt); }
+.opening button:disabled { color: var(--muted); }
+.opening-note { color: var(--muted); font-size: .875rem; margin-top: .95rem; letter-spacing: -.01em; }
+.opening-print { position: absolute; left: 44%; width: 64%; top: 0; height: 100%; pointer-events: none; }
+.opening-print img { width: 100%; height: 100%; }
+.opening-reprint {
+  display: grid;
+  place-items: center;
+  width: 47%;
+  left: 51%;
+}
+.opening-reprint .num {
+  display: grid;
+  width: 82%;
+  padding: 2.5rem 10%;
+  border-block: .4rem dotted var(--color-ice);
+  color: white;
+  background: var(--color-cobalt);
+  font-size: clamp(1rem, 1.5vw, 1.5rem);
+}
+.opening-reprint strong, .opening-reprint span:last-child { font-size: clamp(1.75rem, 5.5vw, 5rem); }
+.opening-compare {
+  border-top: 1px solid var(--line);
+  padding-block: 1.1rem .55rem;
+  font-size: clamp(1rem, 1.4vw, 1.375rem);
+  line-height: 1.35;
+  text-align: start;
+}
+.opening-compare { color: var(--color-ice); font-weight: 500; transition: color .18s; }
+.opening-compare svg { flex-shrink: 0; transition: transform .18s; }
+.opening-compare span:first-child { flex: 1; }
+
+@media (hover: hover) {
+  .opening-links button:hover, .opening-actions button:enabled:hover { background: #202c51; border-color: var(--color-ice); }
+  .opening-actions .opening-primary:hover { background: #395aff; border-color: #395aff; }
+  .opening-compare:hover { border-color: var(--color-ice); color: white; }
+  .opening-compare:hover svg { transform: translateY(3px); }
+}
+
+@media (min-width: 56rem) and (max-width: 69rem) {
+  .opening-frame { grid-template-columns: 49% 1fr; }
+  .opening-print { left: 46%; width: 66%; }
+  .opening-actions button { padding: .8rem .9rem; font-size: .875rem; gap: .45rem; }
+  .opening-links { gap: .25rem; }
+  .opening-links button { font-size: .875rem; padding: .5rem .65rem; }
+  .opening-compare { gap: .4rem; }
+}
+@media (max-width: 60rem) {
+  .opening-demo { display: none; }
+  .opening-compare { font-size: .875rem; }
+  .opening-actions { gap: .5rem; }
+}
+@media (width < 56rem) {
+  .opening-frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto;
+    padding: .95rem var(--gutter) 0;
+    min-height: min(100svh, 63rem);
+  }
+  .opening-links { gap: .25rem; }
+  .opening-links a { font-size: 1.17rem; gap: .35rem; }
+  .opening-links button { font-size: .86rem; padding: .5rem .85rem; }
+  .opening-copy { padding-block: clamp(1.8rem, 4svh, 3rem); }
+  .opening h1 { font-size: clamp(2rem, 9.25vw, 5.5rem); text-wrap: balance; }
+  .opening h1 span { display: inline; }
+  .opening-intro { font-size: clamp(1.0625rem, 3.3vw, 1.45rem); line-height: 1.35; margin-top: 1.125rem; }
+  .opening-actions { margin-top: 1.5rem; }
+  .opening-actions button { font-size: .875rem; padding: .78rem .85rem; gap: .35rem; }
+  .opening-note { font-size: .8125rem; margin-top: .75rem; }
+  .opening-compare { padding: .8rem 0; gap: .35rem; }
+  .opening-print {
+    position: static;
+    grid-row: 4;
+    margin: .65rem calc(-1 * var(--gutter)) 0;
+    width: auto;
+    height: clamp(17rem, 99vw, 41rem);
+  }
+}
+@media (min-width: 32rem) and (width < 56rem) {
+  .opening-links a { font-size: 1.4rem; }
+  .opening-actions button { font-size: 1rem; padding-inline: 1.25rem; }
+  .opening-compare { font-size: 1.15rem; }
+  .opening-intro { max-width: 29em; }
+}
+@media (max-width: 23.5rem) {
+  .opening-links a span { font-size: 1rem; }
+  .opening-links button { padding-inline: .5rem; }
+  .opening-actions button { padding-inline: .5rem; font-size: .8125rem; }
+  .opening-actions svg { display: none; }
+  .opening-copy { padding-block: 1.5rem; }
+  .opening-actions { margin-top: 1.25rem; }
+  .opening-compare { font-size: .8125rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening button { transition: none; }
+}
