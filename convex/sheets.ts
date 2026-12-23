@@ -33,10 +33,7 @@ export const writeReport = internalAction({
           if (!res.successful) throw new Error(`${slug}: ${res.error ?? "failed"}`);
           return res.data;
         };
-        // 1. A new tab named after the report number.
-        const added = await run("GOOGLESHEETS_ADD_SHEET", { spreadsheet_id: spreadsheetId, title: report.number, force_unique: true });
-        const tab = findSheet(added) ?? { title: report.number, sheetId: undefined };
-        // 2. The rows, exactly as in the CSV download.
+        // The rows, exactly as in the CSV download.
         const t = report.totals;
         const values = [
           [`Dues Detective report ${report.number}`, job.batchName, job.period],
@@ -45,6 +42,14 @@ export const writeReport = internalAction({
           ["Code", "Member", "Household", "Due", "Status", "Reason"],
           ...report.rows.map((r) => [r.code, r.name, r.household, money(r.due), r.status, r.reason]),
         ];
+        // 1. A new tab named after the report number, no bigger than the report,
+        //    so a busy sheet stays far below Google's limit on cells.
+        const added = await run("GOOGLESHEETS_ADD_SHEET", {
+          spreadsheet_id: spreadsheetId, title: report.number, force_unique: true,
+          properties: { gridProperties: { rowCount: values.length, columnCount: 6, frozenRowCount: 4 } },
+        });
+        const tab = findSheet(added) ?? { title: report.number, sheetId: undefined };
+        // 2. The rows.
         await run("GOOGLESHEETS_VALUES_UPDATE", {
           spreadsheet_id: spreadsheetId, range: `'${tab.title.replace(/'/g, "''")}'!A1`, values, value_input_option: "RAW",
         });
