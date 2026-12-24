@@ -1,0 +1,89 @@
+.opening-links a { margin-inline-end: auto; }
+.workspace-nav {
+  container-type: inline-size;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: white;
+  border-bottom: 1px solid var(--color-rule);
+  transition: box-shadow .18s, background-color .18s;
+}
+.workspace-nav.is-scrolled {
+  background: rgb(255 255 255 / 95%);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 16px #0c122814;
+}
+.nav-frame {
+  display: flex;
+  align-items: center;
+  min-height: var(--nav-height);
+  gap: 1.125rem;
+  padding-block: .375rem;
+  letter-spacing: -.02em;
+}
+.nav-frame a {
+  min-height: 44px;
+  font-size: 1.1875rem;
+  letter-spacing: -.052em;
+  line-height: 1;
+  font-weight: 700;
+  white-space: nowrap;
+  gap: .4375rem;
+}
+.nav-frame a svg { width: 1.625rem; height: 1.625rem; }
+.nav-frame a:hover, .nav-trail button:hover { color: var(--color-action); }
+.nav-guest, .nav-trail { display: flex; align-items: center; }
+.nav-guest { gap: .5rem; margin-left: auto; }
+.nav-trail {
+  min-width: 0;
+  gap: .75rem;
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+.nav-trail button { min-width: 44px; min-height: 44px; font-weight: 550; }
+.nav-trail span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-soft);
+}
+.nav-trail::before, .nav-trail span::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 1.125rem;
+  background: var(--color-rule-strong);
+  transform: skewX(-17deg);
+  margin-inline: .1875rem;
+  vertical-align: middle;
+}
+.nav-trail span::before { margin-inline-end: .9375rem; }
+.nav-frame:has(.nav-trail) .account-name, .mobile-group { display: none; }
+@media (width < 40rem) {
+  .nav-frame { gap: .75rem; }
+  .nav-frame a { font-size: 1.0625rem; gap: .375rem; }
+  .nav-frame a svg { width: 1.4375rem; height: 1.4375rem; }
+  .nav-trail { margin-left: auto; color: var(--color-action); }
+  .nav-trail + .account { margin-left: 0; }
+  .nav-trail::before, .nav-trail span { display: none; }
+  .mobile-group { display: block; }
+  .nav-guest { gap: .25rem; }
+  .nav-guest button { padding-inline: .55rem; }
+}
+@media (width < 23rem) {
+  .nav-frame { gap: .5rem; }
+  .nav-frame a { font-size: .96875rem; }
+  .nav-guest button { padding-inline: .375rem; }
+}
+/* With enlarged text the wordmark may no longer fit beside the controls. */
+@container (width < 19rem) {
+  .nav-frame a span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .nav-frame, .nav-guest { flex-wrap: wrap; gap: .25rem; }
+  .nav-guest { justify-content: flex-end; }
+  .nav-frame a, .nav-trail, .account { flex: none; }
+}

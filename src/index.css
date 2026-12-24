@@ -55,6 +55,10 @@
 }
 :focus-visible { outline: 3px solid var(--color-cobalt); outline-offset: 3px; }
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+:root { --nav-height: 3.75rem; }
+@media (width < 40rem) {
+  :root { --nav-height: 3.5rem; }
+}
 .workspace-frame, .nav-frame {
   margin-inline: auto;
   padding-inline: clamp(1rem, 4.4vw, 3.5rem);
@@ -69,19 +73,6 @@
   background: radial-gradient(circle at 3px 50%, currentColor 2px, transparent 2.5px) 0 / 13px 5px repeat-x;
   color: var(--color-rule);
 }
-.nav-frame { display: flex; align-items: center; min-height: 4.25rem; gap: .5rem; flex-wrap: wrap; padding-block: .5rem; }
-.nav-frame a { min-height: 44px; }
-.nav-frame button[aria-current] { background: var(--color-tint); color: var(--color-action); }
-.nav-frame a:hover { color: var(--color-action); }
-@media (width < 40rem) {
-  .nav-frame { min-height: 3.75rem; gap: .25rem; }
-  .nav-frame button { padding-inline: .55rem; }
-  .nav-frame .account-brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-@media (width < 23rem) {
-  .nav-frame .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-
 @layer components {
   .control {
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem;

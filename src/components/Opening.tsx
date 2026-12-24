@@ -3,7 +3,7 @@ import receipt from "../assets/receipt.webp";
 import phoneReceipt from "../assets/receipt-phone.webp";
 import { go } from "../lib/router";
 import { useWorkspaceLink } from "../lib/useWorkspaceLink";
-import { Navigation } from "./Navigation";
+import { OpeningNavigation } from "./Navigation";
 import "./Opening.css";
 
 export function Opening() {
@@ -11,7 +11,7 @@ export function Opening() {
   return (
     <section className="opening" aria-labelledby="opening-title">
       <div className="opening-frame">
-        <Navigation opening />
+        <OpeningNavigation />
         <div className="opening-copy">
           <h1 id="opening-title">Who paid <span>for whom?</span></h1>
           <p className="opening-intro">
