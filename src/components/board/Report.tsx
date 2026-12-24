@@ -62,7 +62,7 @@ export function Report() {
                 : "Writing a report also requests a new tab in your group’s connected Google Sheet."
               : data.isDemo
                 ? "CSV only. Google Sheets is unavailable for this demo."
-                : <>CSV only. For future reports, link a Google Sheet in <a className="font-medium text-action underline underline-offset-2" href="/groups" onClick={(event) => { event.preventDefault(); go("/groups"); }}>My groups</a>.</>}
+                : <>CSV only. For future reports, create or link a Google Sheet in <a className="font-medium text-action underline underline-offset-2" href="/groups" onClick={(event) => { event.preventDefault(); go("/groups"); }}>My groups</a>.</>}
           </p>
         </div>
         <Button kind="primary" disabled={!ready || saving || busy} onClick={() => void withWrite(freeze)}>

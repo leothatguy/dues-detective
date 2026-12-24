@@ -245,12 +245,14 @@ function SheetSettings({ org }: { org: Org }) {
   const setSheet = useMutation(api.orgs.setSheet);
   const connect = useAction(api.sheets.connect);
   const confirm = useAction(api.sheets.confirm);
+  const create = useAction(api.sheets.create);
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [signInUrl, setSignInUrl] = useState("");
-  const [expanded, setExpanded] = useState(false);
-  const [pending, setPending] = useState<"connect" | "confirm" | "save" | null>(null);
+  const [expanded, setExpanded] = useState(!!org.sheetConnected && !org.sheetId);
+  const [showLink, setShowLink] = useState(false);
+  const [pending, setPending] = useState<"connect" | "confirm" | "create" | "save" | null>(null);
   const orgId = org._id;
 
   const run = async (action: NonNullable<typeof pending>) => {
@@ -270,21 +272,21 @@ function SheetSettings({ org }: { org: Org }) {
         setNote("Finish in the new tab, then press “I have connected”.");
       } else if (action === "confirm") {
         const ok = await confirm({ orgId });
-        if (ok) {
-          setSignInUrl("");
-          setNote("Connected.");
-        } else {
-          setError("Not connected yet.");
-        }
+        if (ok) setSignInUrl("");
+        else setError("Google is not connected yet. Finish signing in, then check again.");
       } else {
-        await setSheet({ orgId, sheetUrl: link.trim() });
+        if (action === "create") await create({ orgId });
+        else await setSheet({ orgId, sheetUrl: link.trim() });
+        setShowLink(false);
         setLink("");
-        setNote("Sheet linked.");
+        setNote(action === "create" ? "Sheet created and linked." : "Sheet linked.");
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "";
       if (message.includes("Google Sheets is not switched on")) setError("Google Sheets is not switched on for this site yet.");
       else if (message.includes("Paste the full link")) setError("Paste the full link to a Google Sheet.");
+      else if (message.includes("already being created")) setError("A sheet is already being created for this group.");
+      else if (action === "create") setError("We couldn’t confirm the new sheet. Check Google Drive before trying again. If it’s there, use its link.");
       else setError("Could not update Google Sheets. Check your connection and try again.");
     } finally {
       setPending(null);
@@ -298,9 +300,9 @@ function SheetSettings({ org }: { org: Org }) {
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" className={expanded ? "rotate-180" : ""}>
             <path d="m2 5 5 5 5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
-          {org.sheetId ? "Google Sheets settings" : org.sheetConnected ? "Link a Google Sheet" : "Google Sheets (optional)"}
+          {org.sheetId ? "Google Sheets settings" : org.sheetConnected ? "Set up Google Sheets" : "Google Sheets (optional)"}
         </button>
-        {org.sheetConnected ? <Chip tone="pine">Google connected</Chip> : (
+        {org.sheetConnected ? <Chip tone="pine">{org.sheetId ? "Sheet linked" : "Google connected"}</Chip> : (
           <Button size="sm" disabled={!!pending} onClick={() => void run("connect")}>
             {pending === "connect" ? "Connecting…" : "Connect Google"}
           </Button>
@@ -308,24 +310,64 @@ function SheetSettings({ org }: { org: Org }) {
       </div>
       {expanded && (
         <div className="mt-2">
-          <p className="text-soft">Add each report as a new tab in a sheet you own. Composio handles Google sign-in. This site never sees your Google password.</p>
-          {signInUrl && !org.sheetConnected && (
-            <p className="mt-2">No new tab? <a href={signInUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-action underline underline-offset-2">Open the Google sign-in page</a>.</p>
+          {!org.sheetConnected ? (
+            <>
+              <p className="text-soft">Connect Google through Composio to create a spreadsheet or use one you already own. Each report gets its own tab.</p>
+              {signInUrl && (
+                <p className="mt-2">No new tab? <a href={signInUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-action underline underline-offset-2">Open the Google sign-in page</a>.</p>
+              )}
+              <Button size="sm" className="mt-2" disabled={!!pending} onClick={() => void run("confirm")}>
+                {pending === "confirm" ? "Checking…" : "I have connected"}
+              </Button>
+            </>
+          ) : showLink ? (
+            <form onSubmit={(e) => { e.preventDefault(); if (link.trim()) void run("save"); }}>
+              <label className="block font-medium">
+                Google Sheet link
+                <input autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the link to your Google Sheet"
+                  className="files-field mt-2 block w-full" disabled={!!pending} />
+              </label>
+              <p className="mt-2 text-soft">Choose a sheet you can edit. Anyone who can view it will see future reports.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button kind="primary" size="sm" type="submit" disabled={!!pending || !link.trim()}>{pending === "save" ? "Saving…" : "Save"}</Button>
+                <Button type="button" size="sm" disabled={!!pending} onClick={() => {
+                  setLink("");
+                  setShowLink(false);
+                  setError("");
+                }}>Cancel</Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <p className="text-soft">
+                {org.sheetId
+                  ? "Each new report goes into its own tab in this spreadsheet."
+                  : <>Create “<bdi className="font-medium text-ink">{org.name}</bdi>” in your Google Drive. Each new report gets its own tab.</>}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {org.sheetId ? (
+                  <a href={`https://docs.google.com/spreadsheets/d/${org.sheetId}/edit`} target="_blank" rel="noreferrer" className="control control-sm control-primary">
+                    Open in Google Sheets <span aria-hidden="true">↗</span>
+                  </a>
+                ) : (
+                  <Button kind="primary" size="sm" disabled={!!pending} onClick={() => void run("create")}>
+                    {pending === "create" ? "Creating sheet…" : "Create a sheet for me"}
+                  </Button>
+                )}
+                <Button size="sm" disabled={!!pending} onClick={() => {
+                  setShowLink(true);
+                  setError("");
+                  setNote("");
+                }}>
+                  {org.sheetId ? "Change sheet" : "Use an existing sheet"}
+                </Button>
+              </div>
+            </>
           )}
-          {!org.sheetConnected && (
-            <Button size="sm" className="mt-2" disabled={!!pending} onClick={() => void run("confirm")}>
-              {pending === "confirm" ? "Checking…" : "I have connected"}
-            </Button>
-          )}
-          <form className="mt-4" onSubmit={(e) => { e.preventDefault(); if (link.trim()) void run("save"); }}>
-            <label className="block font-medium">
-              {org.sheetId ? "Change the linked sheet" : "Google Sheet link"}
-              <input value={link} onChange={(e) => setLink(e.target.value)} placeholder={org.sheetId ? "Sheet linked. Paste a new link to change it" : "Paste the link to your Google Sheet"}
-                className="files-field mt-2 block w-full" disabled={!!pending} />
-            </label>
-            <Button className="mt-2" size="sm" type="submit" disabled={!!pending || !link.trim()}>{pending === "save" ? "Saving…" : "Save"}</Button>
-          </form>
           {error && <p className="mt-2 text-brick" role="alert">{error}</p>}
+          {error && org.sheetConnected && !org.sheetId && !showLink && (
+            <Button size="sm" className="mt-2" disabled={!!pending} onClick={() => void run("confirm")}>Check Google connection</Button>
+          )}
           {note && <p className="mt-2 text-pine" role="status">{note}</p>}
         </div>
       )}
