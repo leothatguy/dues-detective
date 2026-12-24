@@ -1,9 +1,7 @@
-import { useEffect, useId, useRef } from "react";
 import { money, plural } from "../../lib/format";
 import { STATUS } from "../../lib/labels";
-import { Button, ButtonRow } from "../ui";
 import { useBoard, who, type TransferRow } from "./context";
-import { choiceKey, matchImpact, type Match } from "./review";
+import { matchImpact, type Match } from "./review";
 
 /** The same member-list figures appear in Review and in a transfer's details. */
 export function DuesBreakdown({ choice, amount }: { choice: Match; amount: number }) {
@@ -61,32 +59,5 @@ export function MatchOutcome({ transfer, choice }: { transfer: TransferRow; choi
           : "We’ll recheck the other transfers and update who still owes dues."}</p>
       )}
     </>
-  );
-}
-
-export function MatchPreview({ transfer, choice, onConfirm, onCancel }: {
-  transfer: TransferRow; choice: Match; onConfirm: () => void; onCancel: () => void;
-}) {
-  const { busy } = useBoard();
-  const heading = useId();
-  const preview = useRef<HTMLElement>(null);
-  const key = choiceKey(choice);
-  useEffect(() => {
-    preview.current?.focus({ preventScroll: true });
-    preview.current?.scrollIntoView({ block: "nearest" });
-  }, [key]);
-
-  return (
-    <section ref={preview} tabIndex={-1} aria-labelledby={heading} className="match-preview scroll-mb-6 text-sm">
-      <h3 id={heading} className="kicker mb-2">If you confirm</h3>
-      <MatchOutcome transfer={transfer} choice={choice} />
-      <ButtonRow className="mt-3">
-        <Button kind="primary" disabled={busy} onClick={onConfirm}>
-          {busy ? "Saving…" : choice.memberIds.length ? "Confirm match" : "Confirm not dues"}
-        </Button>
-        <Button kind="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
-      </ButtonRow>
-      <p className="mt-2 text-xs text-soft">You can undo this in Activity.</p>
-    </section>
   );
 }

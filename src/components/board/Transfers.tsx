@@ -1,13 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { money, plural, shortDate } from "../../lib/format";
 import { TRANSFER } from "../../lib/labels";
-import { Button, ButtonRow } from "../ui";
+import { Button } from "../ui";
 import { Pills } from "./Controls";
 import { openOptions, type TransferRow, useBoard, who } from "./context";
-import { DuesBreakdown, MatchPreview } from "./MatchReview";
-import { choiceKey, notDues, type Match } from "./review";
-import { MemberPicker } from "./MemberPicker";
+import { MatchChooser } from "./MatchChooser";
+import { choiceKey } from "./review";
 import "./Registers.css";
 
 type Filter = "all" | keyof typeof TRANSFER;
@@ -117,8 +116,6 @@ function forWhom(ctx: ReturnType<typeof useBoard>, t: TransferRow) {
 
 function Detail({ t, restoreFocus }: { t: TransferRow; restoreFocus: (trigger: Element | null) => void }) {
   const ctx = useBoard();
-  const [review, setReview] = useState<string | null>(null);
-  const reviewButton = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState("");
   const mark = t.mark;
   if (!mark) return <p className="p-4 text-sm text-soft">Waiting for the transfer check.</p>;
@@ -138,18 +135,7 @@ function Detail({ t, restoreFocus }: { t: TransferRow; restoreFocus: (trigger: E
     }
   };
 
-  const preview = (key: string) => (event: MouseEvent<HTMLButtonElement>) => {
-    reviewButton.current = event.currentTarget;
-    setReview(review === key ? null : key);
-  };
-  const cancel = () => {
-    setReview(null);
-    reviewButton.current?.focus();
-  };
-  const renderPreview = (choice: Match) => (
-    <MatchPreview transfer={t} choice={choice} onCancel={cancel}
-      onConfirm={() => void save("confirm", () => ctx.answer(t._id, choice.memberIds.length ? "confirm" : "notDues", choice.memberIds))} />
-  );
+  const excluded = mark.options.filter((o) => o.possible === false);
 
   return (
     <div className="records-detail" aria-busy={!!pending}>
@@ -166,60 +152,28 @@ function Detail({ t, restoreFocus }: { t: TransferRow; restoreFocus: (trigger: E
           </Button>
         </div>
       ))}
-      {!decided && mark.options.length > 0 && (
-        <>
-          <h3 className="mt-4 font-semibold">Dues from the member list</h3>
-          <p className="mt-0.5 text-soft">Check the receipt or ask the payer. Reviewing a match won’t save it.</p>
-          <ul className="mt-3 divide-y divide-rule border-y border-dashed border-rule-strong">
-            {mark.options.map((o, i) => {
-              const names = who(ctx, o.memberIds, o.part);
-              const key = choiceKey(o);
-              const action = o.memberIds.length ? "Review match" : "Review not dues";
-              if (o.possible === false) return (
-                <li key={key} className="flex flex-wrap items-center justify-between gap-2 py-2 text-soft">
-                  <span className="line-through">{names}</span>
-                  <span className="text-xs">Ruled out by other transfers</span>
-                </li>
-              );
-              return (
-                <li key={key} className="py-3">
-                  <div className="transfer-match">
-                    <DuesBreakdown choice={o} amount={t.amount} />
-                    <div className="flex flex-wrap gap-1">
-                      <Button size="sm" disabled={ctx.busy} aria-expanded={review === key}
-                        aria-label={o.memberIds.length ? `${action} for ${names}` : action}
-                        onClick={preview(key)}>{action}</Button>
-                      {o.memberIds.length === 1 && options.length > 1 && (
-                        <Button size="sm" kind="ghost" disabled={ctx.busy} aria-label={`Rule out ${names}`}
-                          onClick={() => void save(`rule-${i}`, () => ctx.answer(t._id, "ruleOut", o.memberIds))}>
-                          {pending === `rule-${i}` ? "Saving…" : "Rule out"}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  {review === key && renderPreview(o)}
-                </li>
-              );
-            })}
-            {mark.optionCount > mark.options.length && (
-              <li className="py-2 text-sm text-soft">{plural(mark.optionCount - mark.options.length, "other candidate")} omitted. Use “Someone else” to find a member.</li>
-            )}
-          </ul>
-        </>
-      )}
       {!decided && (
-        <ButtonRow className="mt-3">
-          <Button size="sm" aria-expanded={review === "manual"} disabled={ctx.busy}
-            onClick={preview("manual")}>Someone else…</Button>
-          {mark.label !== "notDues" && !options.some((o) => !o.memberIds.length) && (
-            <Button size="sm" aria-expanded={review === "exclude"} disabled={ctx.busy}
-              onClick={preview("exclude")}>It is not dues</Button>
+        <MatchChooser transfer={t} options={options.filter((o) => o.memberIds.length)}
+          showNotDues={mark.label !== "notDues" || options.some((o) => !o.memberIds.length)}
+          onConfirm={(memberIds) => save("confirm", () => ctx.answer(t._id, memberIds.length ? "confirm" : "notDues", memberIds))}
+          ruleOut={(o) => o.memberIds.length === 1 && options.length > 1 && (
+            <Button size="sm" kind="ghost" disabled={ctx.busy} aria-label={`Rule out ${who(ctx, o.memberIds, o.part)}`}
+              onClick={() => void save(choiceKey(o), () => ctx.answer(t._id, "ruleOut", o.memberIds))}>
+              {pending === choiceKey(o) ? "Saving…" : "Rule out"}
+            </Button>
           )}
-        </ButtonRow>
+          more={<>
+            {excluded.map((o) => (
+              <p key={choiceKey(o)} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-soft">
+                <span className="line-through">{who(ctx, o.memberIds, o.part)}</span>
+                <span className="text-xs">Ruled out by other transfers</span>
+              </p>
+            ))}
+            {mark.optionCount > mark.options.length && (
+              <p className="mt-2 text-soft">{plural(mark.optionCount - mark.options.length, "other candidate")} omitted. Use “Someone else” to find a member.</p>
+            )}
+          </>} />
       )}
-      {review === "exclude" && renderPreview(notDues)}
-      {review === "manual" && <MemberPicker transfer={t} onCancel={cancel}
-        onPick={(ids) => void save("pick", () => ctx.answer(t._id, "confirm", ids))} />}
     </div>
   );
 }
