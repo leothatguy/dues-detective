@@ -1,0 +1,42 @@
+.group-library { max-width: 65rem; }
+.group-pending { padding-inline: clamp(1.125rem, 2.5vw, 2rem); }
+.group-placeholder { display: flex; gap: 1.25rem; padding-block: 1.65rem; align-items: center; }
+.group-placeholder img { width: 5rem; }
+.group-placeholder > div { flex: 1; }
+.group-placeholder span, .group-placeholder-lines span {
+  display: block;
+  border-radius: .375rem;
+  background-color: var(--color-mist);
+  height: 1rem;
+}
+.group-placeholder span:first-child { width: min(40%, 6rem); height: .75rem; }
+.group-placeholder span + span { width: min(85%, 21rem); height: 1.625rem; margin-top: .625rem; }
+.group-progress {
+  display: grid;
+  min-height: 9rem;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: .875rem;
+  color: var(--color-soft);
+}
+.group-placeholder-lines { width: 100%; }
+.group-placeholder-lines span:first-child { width: 60%; }
+.group-placeholder-lines span + span { width: 43%; margin-top: 1.75rem; }
+.group-spinner {
+  width: 1.5rem;
+  aspect-ratio: 1;
+  border: 3px solid var(--color-tint);
+  border-top-color: var(--color-cobalt);
+  border-radius: 50%;
+  animation: group-spin 1s linear infinite;
+}
+@keyframes group-spin { to { transform: rotate(360deg); } }
+@media (width < 40rem) {
+  .group-library > header { margin-bottom: 1.5rem; gap: .75rem; }
+  .group-placeholder { gap: .625rem; padding-block: 1.25rem; }
+  .group-placeholder img { width: 3.25rem; }
+}
+@media (width < 23rem) {
+  .group-library header .page-title { font-size: 1.75rem; }
+}
