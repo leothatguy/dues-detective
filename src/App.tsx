@@ -65,7 +65,7 @@ export function Crashed() {
       <p className="mt-3 text-soft">Reload the page and check your last change before trying it again.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Button kind="primary" onClick={() => window.location.reload()}>Reload</Button>
-        <a className="control control-quiet" href="/">Back home</a>
+        <Button href="/">Back home</Button>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 import { TONE, type Tone } from "../lib/labels";
 
 export function Chip({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
@@ -9,9 +9,26 @@ export function Chip({ tone, children, title }: { tone: Tone; children: ReactNod
   );
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "quiet" | "ghost" | "danger"; size?: "sm" | "md" };
+type ButtonProps = {
+  kind?: "primary" | "quiet" | "ghost" | "danger" | "link";
+  size?: "sm" | "md";
+} & (ButtonHTMLAttributes<HTMLButtonElement> | (AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }));
+
 export function Button({ kind = "quiet", size = "md", className = "", ...rest }: ButtonProps) {
-  return <button className={`control control-${kind} control-${size} ${className}`} {...rest} />;
+  const classes = `control control-${kind} control-${size} ${className}`;
+  return "href" in rest ? <a className={classes} {...rest} /> : <button className={classes} {...rest} />;
+}
+
+export function ButtonRow({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`button-row ${className}`}>{children}</div>;
+}
+
+export function OpenSheetButton({ href, kind = "primary" }: { href: string; kind?: "primary" | "link" }) {
+  return (
+    <Button href={href} target="_blank" rel="noreferrer" kind={kind} size="sm">
+      Open in Google Sheets <span aria-hidden="true">↗</span>
+    </Button>
+  );
 }
 
 export function Mark() {

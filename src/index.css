@@ -74,21 +74,38 @@
   color: var(--color-rule);
 }
 @layer components {
+  .button-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+    container: actions / inline-size;
+  }
   .control {
+    /* Move whole actions first. Allow oversized labels to reflow at high zoom. */
+    flex-shrink: 0; max-width: 100%;
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
     min-height: 44px; padding: .65rem 1.1rem; border-radius: .625rem;
     font-size: .9375rem; line-height: 1.35; font-weight: 550; letter-spacing: -.016em;
     border: 1px solid transparent; transition: background .16s, border-color .16s, color .16s;
   }
   .control-sm { min-height: 34px; font-size: .84375rem; padding: .42rem .8rem; border-radius: .5rem; }
+  .control > :is(svg, [aria-hidden]) { flex: none; }
+  @container actions (width < 21rem) {
+    .control-sm { padding-inline: .375rem; gap: .25rem; font-size: .8125rem; }
+  }
+  @container actions (width < 18rem) {
+    .control-sm { font-size: .75rem; padding-inline: .25rem; }
+  }
+  .control-link {
+    min-height: 44px; padding-inline: 0; border: 0; color: var(--color-action);
+    text-decoration: underline; text-underline-offset: .25rem;
+  }
   .control-primary { background: var(--color-cobalt); color: white; }
   .control-quiet { background: white; color: var(--color-ink); border-color: var(--color-rule-strong); }
   .control-ghost { color: var(--color-soft); }
   .control-danger { color: var(--color-brick); border-color: #e8bdb8; background: white; }
   .control:disabled { opacity: .58; }
-  .control-primary:hover:enabled { background: var(--color-action); }
-  .control-quiet:hover:enabled, .control-ghost:hover:enabled { background: var(--color-tint); color: var(--color-action); }
-  .control-danger:hover:enabled { background: var(--color-brick-soft); }
+  .control-primary:hover:not(:disabled) { background: var(--color-action); }
+  .control-quiet:hover:not(:disabled), .control-ghost:hover:not(:disabled) { background: var(--color-tint); color: var(--color-action); }
+  .control-danger:hover:not(:disabled) { background: var(--color-brick-soft); }
   .surface { border: 1px solid var(--color-rule); border-radius: 1rem; background: white; }
 }
 @media (pointer: coarse), (width < 48rem) {
