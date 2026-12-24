@@ -1,7 +1,9 @@
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import folder from "../assets/group-folder.webp";
+import { GroupsPending } from "../components/GroupsPending";
 import { Button, Chip } from "../components/ui";
 import { plural } from "../lib/format";
 import { go } from "../lib/router";
@@ -9,39 +11,37 @@ import { useSession } from "../lib/useSession";
 import "./Files.css";
 import "./Groups.css";
 
-type Org = NonNullable<ReturnType<typeof useQuery<typeof api.orgs.mine>>>[number];
+type GroupList = FunctionReturnType<typeof api.orgs.mine>;
+type Org = NonNullable<GroupList>[number];
 
-export function Groups() {
+export function Groups({ orgs }: { orgs: GroupList | undefined }) {
   const session = useSession();
-  const orgs = useQuery(api.orgs.mine, session.signedIn ? {} : "skip");
 
   if (session.loading || (session.signedIn && orgs === undefined)) {
-    return (
-      <GroupSpread>
-        <div className="grid justify-items-center gap-6 text-center" role="status">
-          <h1>{session.loading ? "Checking your sign-in…" : "Loading your groups…"}</h1>
-          <div className="group-spinner" aria-hidden="true" />
-        </div>
-      </GroupSpread>
-    );
+    return <GroupsPending />;
   }
-  if (!session.enabled || !session.signedIn || !orgs) {
-    return (
-      <GroupSpread>
-        <h1>{session.enabled ? "Sign in to your workspace" : "Sign-in is unavailable"}</h1>
-        <p className="group-intro">
-          {session.enabled ? "Match bank transfers to members and pick up where you left off."
-            : "You can still try a batch with a fictional club’s member list and bank transfers."}
-        </p>
-        <div className="group-actions">
-          {session.enabled && <Button kind="primary" onClick={session.signIn}>Sign in <Arrow /></Button>}
-          <Button kind={session.enabled ? "quiet" : "primary"} onClick={() => go("/demo")}>Try the demo batch</Button>
-        </div>
-        {session.enabled && <PrivateNote />}
-      </GroupSpread>
-    );
-  }
+  if (!session.signedIn) return <SignIn />;
+  // An anonymous query result can briefly precede the authenticated update.
+  if (!orgs) return <GroupsPending key="confirm" fallback={<SignIn />} />;
   return <GroupLibrary orgs={orgs} />;
+}
+
+function SignIn() {
+  const session = useSession();
+  return (
+    <GroupSpread>
+      <h1>{session.enabled ? "Sign in to your workspace" : "Sign-in is unavailable"}</h1>
+      <p className="group-intro">
+        {session.enabled ? "Match bank transfers to members and pick up where you left off."
+          : "You can still try a batch with a fictional club’s member list and bank transfers."}
+      </p>
+      <div className="group-actions">
+        {session.enabled && <Button kind="primary" onClick={session.signIn}>Sign in <Arrow /></Button>}
+        <Button kind={session.enabled ? "quiet" : "primary"} onClick={() => go("/demo")}>Try the demo batch</Button>
+      </div>
+      {session.enabled && <PrivateNote />}
+    </GroupSpread>
+  );
 }
 
 function Arrow() {

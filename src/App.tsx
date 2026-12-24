@@ -2,7 +2,9 @@ import { lazy, Suspense, useEffect } from "react";
 import type { Id } from "../convex/_generated/dataModel";
 import { Navigation } from "./components/Navigation";
 import { Button, Mark } from "./components/ui";
+import { GroupsPending } from "./components/GroupsPending";
 import { usePath } from "./lib/router";
+import { useGroups } from "./lib/useGroups";
 import { Home } from "./pages/Home";
 
 const BoardPage = lazy(() => import("./pages/Board").then((page) => ({ default: page.BoardPage })));
@@ -12,6 +14,7 @@ const Upload = lazy(() => import("./pages/Upload").then((page) => ({ default: pa
 
 export default function App() {
   const path = usePath();
+  const groups = useGroups(path === "/groups");
   const batch = /^\/b\/([a-z0-9]+)$/.exec(path)?.[1];
   const org = /^\/new\/([a-z0-9]+)$/.exec(path)?.[1];
 
@@ -22,7 +25,7 @@ export default function App() {
   const workspace = path === "/demo" ? <DemoPage />
     : batch ? <BoardPage key={batch} batchId={batch as Id<"batches">} />
     : org ? <Upload key={org} orgId={org as Id<"orgs">} />
-    : path === "/groups" ? <Groups />
+    : path === "/groups" ? <Groups orgs={groups} />
     : null;
 
   if (!workspace) return <Home />;
@@ -31,7 +34,7 @@ export default function App() {
     <div className="min-h-screen">
       <Navigation />
       <main>
-        <Suspense fallback={<div className="workspace-frame text-soft" role="status">Opening workspace…</div>}>
+        <Suspense fallback={path === "/groups" ? <GroupsPending /> : <div className="workspace-frame text-soft" role="status">Opening workspace…</div>}>
           {workspace}
         </Suspense>
       </main>
