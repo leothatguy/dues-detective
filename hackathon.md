@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-24T19:03:36Z
+- **Last updated:** 2026-12-24T19:53:15Z
 
 ## Partner evidence
 
@@ -216,7 +216,7 @@ All 37 tests passed, including the solver comparisons. Checked sign-in,
 retries and quick returns in Chromium at phone and desktop widths with
 simulated service delays. The live site still runs the previous release.
 
-### 2026-12-24 - dcefb62
+### 2026-12-24 - dce9400
 Added a white workspace header that stays in view while scrolling. The
 account menu gives treasurers access to their groups, the demo and sign-out.
 On phones, the group name sits above the new batch title. A recessed D now
@@ -270,3 +270,15 @@ starts selected. When several matches fit, the treasurer picks one and can
 save it directly or preview its effects first. All 60 tests passed, along
 with nine offline demo runs and 194 checks of the Transfers screen. These
 covered keyboard selection, switching matches, retry and undo.
+
+Treasurers can now ask a payer about a transfer, record evidence in
+Activity, reuse a previous member list and draft a reminder for a verified
+balance. A group dashboard shows collections and member history by batch.
+New reports count a shared part payment once. The individual reminders
+wait until the split is clear.
+
+All 81 tests passed, including the independent solver comparison. Offline
+checks covered 84 draft and note cases, 81 upload layouts and 188 dashboard
+cases. Synced the development backend and verified its function list.
+The hosted frontends and production backend stayed unchanged. No messages
+were sent or real member records used in these checks.

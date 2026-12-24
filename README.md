@@ -14,7 +14,8 @@ works out **every** way the whole batch could balance, then:
 - shows **two complete ledgers** that both balance and disagree, so you can see what is at stake,
 - asks the **one question** whose answer settles the most members, and keeps a record of who answered.
 
-It moves no money and connects to no bank. It reads two files and writes a report.
+It moves no money and connects to no bank. You supply a bank export and
+a member list, then save a report when you are ready.
 
 ## Try it
 
@@ -22,6 +23,27 @@ Open the app and press **Try the demo batch**. No sign-in. The demo is a
 made-up sports club: 63 members, 42 transfers. It opens with 35 transfers
 placed, 2 that do not matter, 4 that need a question and 1 that fits no one.
 Answer the first question and all 4 settle at once.
+
+## Work through a dues period
+
+1. In **My groups**, choose **New batch**. Upload a member CSV or choose
+   **Reuse member list** to copy names, codes, households and dues from an
+   earlier batch in that group. Check the preview and upload a fresh bank
+   export. Each batch keeps its own copy of the list.
+2. In **Review** or **Transfers**, choose **Ask the payer** for an editable
+   question about a payment. Once you know who paid, select the match.
+   **Add note** lets you record how you checked it. Confirming saves the
+   note in **Activity**. Notes stay out of reports and messages.
+3. In **Members**, select **Reminders** to find confirmed balances. Choose
+   **Draft reminder** for the amount still owed. Unclear payments and
+   household splits wait for review.
+4. Open **Dashboard** on the group to see the selected batch's collections,
+   outstanding balances and amounts under review. Search by name or exact
+   member code across five batches at a time. Use **Older** for earlier uploads.
+
+Both types of message are drafts. **Copy message** copies the text.
+**Open WhatsApp** passes the draft to WhatsApp, where you choose the recipient
+and decide whether to send. Check the text and recipient first.
 
 ## How it works
 
@@ -141,6 +163,11 @@ npm test
 - `tests/matching.test.ts` checks the engine against a brute-force definition
   of each label on 400 random batches, in both of its modes.
 - `tests/demo.test.ts` pins the demo story.
+- `tests/confirmation.test.ts` checks match previews, note history and undo.
+- `tests/payerQuestion.test.ts` checks what goes into payer questions.
+- `tests/memberList.test.ts` checks that copied lists remain independent.
+- `tests/collections.test.ts` checks access, history, balances and reminders,
+  including shared transfers that must count only once.
 - `tests/sheets.test.ts` uses an in-memory Convex backend and simulated
   Composio responses to check access, duplicate requests, recovery and report tabs.
 - `tests/sheetSetup.test.ts` checks which failures should prompt a treasurer
