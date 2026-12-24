@@ -59,7 +59,13 @@
 .question-body, .saved-match { padding: clamp(1.3rem, 2.6vw, 2rem); }
 .question-body h2 { margin-top: .75rem; font-size: clamp(1.65rem, 2.9vw, 2.6rem); letter-spacing: -.05em; font-weight: 650; line-height: 1.07; }
 .question-hint { margin-top: .6rem; color: var(--color-soft); font-size: .95rem; }
-.match-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17.5rem,100%),1fr)); gap: .8rem; margin-top: 1.4rem; }
+.match-guide {
+  display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between;
+  gap: .2rem .75rem; margin-top: 1.25rem; font-size: .875rem;
+}
+.match-guide h3 { font-weight: 600; }
+.match-guide span { color: var(--color-soft); font-size: .8125rem; }
+.match-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17.5rem,100%),1fr)); gap: .8rem; margin-top: .55rem; }
 .match-options button {
   display: flex; flex-direction: column; align-items: flex-start; min-width: 0;
   padding: 1rem 1.15rem; border-radius: .72rem; text-align: left;
@@ -67,9 +73,14 @@
 }
 .match-options button:hover { border-color: var(--color-cobalt); }
 .match-options button[aria-pressed=true] { border-color: var(--color-cobalt); box-shadow: 0 0 0 1px var(--color-cobalt); background: #f7f9ff; }
-.match-options .num { color: var(--color-action); font-weight: 500; margin-top: auto; padding-top: .7rem; }
-.choice-name { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-weight: 620; font-size: 1.1rem; letter-spacing: -.03em; }
-.choice-name::after { content: ""; width: 1rem; height: 1rem; border: 1px solid #7481a4; border-radius: 50%; flex-shrink: 0; }
+.dues-breakdown { display: flex; flex-direction: column; flex: 1; width: 100%; min-width: 0; }
+.due-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .5rem; font-size: .875rem; color: var(--color-soft); }
+.due-line .num { margin-left: auto; letter-spacing: -.035em; }
+.due-total { margin-top: auto; padding-top: .45rem; border-top: 1px dashed var(--color-rule-strong); color: var(--color-action); font-weight: 600; }
+.due-total .num { font-weight: 500; }
+.due-line:has(+ .due-total) { padding-bottom: .45rem; }
+.choice-name { margin-bottom: .45rem; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-weight: 620; font-size: 1.1rem; letter-spacing: -.03em; }
+.match-options .choice-name::after { content: ""; width: 1rem; height: 1rem; border: 1px solid #7481a4; border-radius: 50%; flex-shrink: 0; }
 [aria-pressed=true] .choice-name::after { border: 5px solid var(--color-cobalt); }
 .match-preview { margin-top: 1rem; background: var(--color-paper); padding: 1.1rem 1.25rem; border-radius: .7rem; }
 .question-tools { display: flex; flex-wrap: wrap; align-items: center; margin-top: .75rem; gap: 0 1.25rem; }
@@ -107,11 +118,23 @@
   .stub-total { padding-left: .8rem; max-width: 42vw; }
   .question-body, .saved-match { padding: 1.25rem 1.1rem; }
   .question-hint, .question-tools button { font-size: .875rem; }
-  .match-options { gap: .6rem; margin-top: 1rem; }
+  .match-options { gap: .6rem; }
   .match-options button { padding: .8rem; }
   .choice-name { font-size: 1rem; }
-  .match-options .num { padding-top: .4rem; }
+  .match-guide { margin-top: .9rem; }
   .question-tools { margin-block: .5rem; }
   .question-tools button.compare-link { margin: 0; }
   .match-preview { padding: .9rem; }
+}
+/* Stack the receipt fields when enlarged text leaves no room for two columns. */
+@container board (width < 17rem) {
+  .bank-stub { grid-template-columns: minmax(0, 1fr); padding: .75rem 14px; }
+  .bank-stub svg { display: none; }
+  .stub-total { border: 0; border-top: 1px dashed #c1cbff; padding: .45rem 0 0; max-width: none; text-align: left; }
+  .stub-reference, .stub-total .num { font-size: 1.25rem; }
+  .question-body { padding: .75rem 12px; }
+  .question-body h2 { font-size: 1.35rem; }
+  .match-options button, .match-preview { padding: .5rem 10px; }
+  .choice-name { font-size: .9375rem; gap: .2rem; }
+  .match-preview .control { padding-inline: .4rem; }
 }
