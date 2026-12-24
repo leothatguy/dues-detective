@@ -19,6 +19,8 @@
   display: grid;
   place-items: center;
   isolation: isolate;
+}
+.group-art {
   background:
     radial-gradient(#9eb6ff35 .85px, transparent 1px) center / 18px 18px,
     radial-gradient(ellipse at 42% 48%, #294695 0, #142453 53%, #0c1228 96%);
@@ -44,7 +46,41 @@
   transform: translateY(2%);
   transition: transform .35s ease-out;
 }
+.group-spread:has(input:focus) .group-folder { transform: translateY(.5%) rotate(1.5deg); }
 .group-folder img { width: 100%; height: auto; }
+/* The front of the folder is tilted eight degrees around the image centre. */
+.group-label-plane { position: absolute; inset: 0; transform: rotate(-8deg); }
+.group-label {
+  position: absolute;
+  left: 17%;
+  top: 45.5%;
+  width: 54%;
+  height: 19%;
+  padding: 1.8cqw 2.4cqw;
+  border-radius: .65cqw;
+  background: linear-gradient(110deg, #f2f4fc, #fff 55%, #ebeffa);
+  box-shadow: inset 0 1px 0 white, 0 .45cqw .8cqw #0c12283d;
+}
+.group-label span {
+  display: block;
+  color: var(--color-soft);
+  font: 500 1.9cqw/1.4 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  border-bottom: .2cqw solid var(--color-rule-strong);
+  padding-bottom: .7cqw;
+}
+.group-label strong {
+  display: -webkit-box;
+  margin-top: 1cqw;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 620;
+  font-size: 4cqw;
+  line-height: 1.08;
+  letter-spacing: -.04em;
+}
 .group-panel {
   min-height: clamp(34rem, 67svh, 39rem);
   display: flex;
@@ -97,8 +133,31 @@
   .group-private { font-size: .8125rem; margin-top: 1rem; }
 }
 
+.group-library { max-width: 65rem; }
+
+.group-dialog {
+  margin: auto;
+  width: min(70rem, 91.2vw);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  border-radius: 1.625rem;
+  color: var(--color-ink);
+  overscroll-behavior: contain;
+}
+.group-dialog::backdrop { background: #0c1228a8; backdrop-filter: blur(4px); }
+.group-dialog .group-stage { min-height: 0; padding: 0; }
+body:has(.group-dialog[open]) { overflow: hidden; }
+
+@media (width < 50rem) {
+  .group-dialog { width: min(32rem, 100vw - 2rem); border-radius: 1.25rem; }
+}
 @media (width < 40rem) {
   .group-stage { min-height: calc(100svh - 3.75rem - 1px); }
+  .group-library > header { margin-bottom: 1.5rem; gap: .75rem; }
+}
+@media (width < 23rem) {
+  .group-library header .page-title { font-size: 1.75rem; }
+  .group-library > header button { padding-inline: .625rem; font-size: .875rem; }
 }
 @media (width < 50rem) and (height < 42rem) {
   .group-stage { padding-block: .75rem; }

@@ -1,5 +1,5 @@
 import { useAction, useMutation, useQuery } from "convex/react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import folder from "../assets/group-folder.webp";
 import { Button, Chip } from "../components/ui";
@@ -41,33 +41,7 @@ export function Groups() {
       </GroupSpread>
     );
   }
-  if (!orgs.length) {
-    return (
-      <GroupSpread>
-        <h1>Your groups</h1>
-        <p className="group-intro mb-6">Start with the name of your club, cooperative or association.</p>
-        <CreateGroup />
-      </GroupSpread>
-    );
-  }
-
-  return (
-    <div className="workspace-frame">
-      <header className="mb-7">
-        <h1 className="page-title">Your groups</h1>
-        <p className="mt-2 text-soft">Open a batch to keep working or start one for a new period.</p>
-      </header>
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <div className="grid min-w-0 gap-6">
-          {orgs.slice().reverse().map((org) => <Group key={org._id} org={org} />)}
-        </div>
-        <aside className="min-w-0 lg:pl-3 lg:pt-2">
-          <CreateGroup />
-          <p className="mt-3 text-sm text-soft">Use a separate group for each club or association. Only you can open its batches.</p>
-        </aside>
-      </div>
-    </div>
-  );
+  return <GroupLibrary orgs={orgs} />;
 }
 
 function Arrow() {
@@ -90,13 +64,21 @@ function PrivateNote() {
   );
 }
 
-function GroupSpread({ children }: { children: ReactNode }) {
+function GroupSpread({ name, children }: { name?: string; children: ReactNode }) {
   return (
     <div className="group-stage">
       <div className="group-spread">
         <div className="group-art" aria-hidden="true">
           <div className="group-folder">
             <img src={folder} width="840" height="740" alt="" />
+            {name !== undefined && (
+              <div className="group-label-plane">
+                <div className="group-label">
+                  <span>Group name</span>
+                  <strong dir="auto" className={name ? "" : "text-faint"}>{name || "Untitled group"}</strong>
+                </div>
+              </div>
+            )}
           </div>
         </div>
         <div className="group-panel">{children}</div>
@@ -105,52 +87,108 @@ function GroupSpread({ children }: { children: ReactNode }) {
   );
 }
 
-function CreateGroup() {
+function openGroupDialog(dialog: HTMLDialogElement | null) {
+  if (!dialog) return;
+  dialog.showModal();
+  return () => dialog.close();
+}
+
+function CreateGroup({ onCreated, onCancel }: { onCreated: (id: Org["_id"]) => void; onCancel?: () => void }) {
   const session = useSession();
   const create = useMutation(api.orgs.create);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
-  const [created, setCreated] = useState("");
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (creating || !name.trim()) return;
     setCreating(true);
     setError("");
-    setCreated("");
     try {
-      await create({ name: name.trim(), ownerName: session.name });
-      setCreated(name.trim());
-      setName("");
+      const id = await create({ name: name.trim(), ownerName: session.name });
+      onCreated(id);
     } catch {
       setError("Could not create this group. Check your connection and try again.");
-    } finally {
       setCreating(false);
     }
   };
 
+  const content = (
+    <GroupSpread name={name.trim()}>
+      <h1 id="create-group-title">{onCancel ? "Create a new group" : "Create your first group"}</h1>
+      <p className="group-intro">Name your club or association. You’ll add your files next.</p>
+      <form onSubmit={add} aria-busy={creating} className="group-actions">
+        <label className="grid gap-2 font-medium">
+          Group name
+          <input className="files-field" value={name} disabled={creating} required maxLength={80}
+            onChange={(e) => setName(e.target.value)} placeholder="e.g. Riverside Sports Club" />
+        </label>
+        {error && <p className="text-sm text-brick" role="alert">{error}</p>}
+        <Button kind="primary" type="submit" disabled={creating || !name.trim()}>
+          {creating ? "Creating…" : <>Create group <Arrow /></>}
+        </Button>
+        {onCancel && <Button type="button" kind="ghost" disabled={creating} onClick={onCancel}>Cancel</Button>}
+      </form>
+      {!onCancel && <PrivateNote />}
+    </GroupSpread>
+  );
+
+  if (!onCancel) return content;
   return (
-    <form className="w-full" onSubmit={add} aria-busy={creating}>
-      <h2 className="text-xl font-semibold tracking-tight">Create a group</h2>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <input className="files-field min-w-0 flex-[1_1_12rem]" value={name} disabled={creating} required maxLength={80}
-          onChange={(e) => setName(e.target.value)} aria-label="Group name" placeholder="Group name" />
-        <Button kind="primary" type="submit" disabled={creating || !name.trim()}>{creating ? "Creating…" : "Create"}</Button>
-      </div>
-      {error && <p className="mt-2 text-sm text-brick" role="alert">{error}</p>}
-      {created && <p className="mt-2 text-sm text-pine" role="status">Created {created}.</p>}
-    </form>
+    <dialog className="group-dialog" aria-labelledby="create-group-title" ref={openGroupDialog}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!creating) onCancel();
+      }}>
+      {content}
+    </dialog>
   );
 }
 
-function Group({ org }: { org: Org }) {
+function GroupLibrary({ orgs }: { orgs: Org[] }) {
+  const [adding, setAdding] = useState(false);
+  const [created, setCreated] = useState<Org["_id"] | null>(null);
+  if (!orgs.length) return <CreateGroup onCreated={setCreated} />;
+
+  return (
+    <div className="workspace-frame group-library">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="page-title">Your groups</h1>
+        <Button aria-haspopup="dialog" onClick={() => setAdding(true)}><Plus /> New group</Button>
+      </header>
+      <div className="grid gap-7">
+        {orgs.slice().reverse().map((org) => (
+          <Group key={org._id} org={org} created={created === org._id} />
+        ))}
+      </div>
+      {adding && (
+        <CreateGroup onCreated={(id) => { setCreated(id); setAdding(false); }} onCancel={() => setAdding(false)} />
+      )}
+    </div>
+  );
+}
+
+function Plus() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 2v12M2 8h12" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Group({ org, created }: { org: Org; created: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (created) heading.current?.focus();
+  }, [created]);
+
   return (
     <section className="surface files-sheet">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-[1_1_14rem]">
           <p className="kicker">{plural(org.batches.length, "batch", "batches")}</p>
-          <h2 className="mt-1 text-2xl font-semibold leading-tight tracking-tight">{org.name}</h2>
+          <h2 ref={heading} tabIndex={-1} className="mt-1 text-2xl font-semibold leading-tight tracking-tight">{org.name}</h2>
         </div>
         <Button kind="primary" onClick={() => go(`/new/${org._id}`)}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
