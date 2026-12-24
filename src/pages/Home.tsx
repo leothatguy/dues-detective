@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Opening } from "../components/Opening";
 import { Mark } from "../components/ui";
 import { go } from "../lib/router";
-import { useSession } from "../lib/useSession";
+import { useWorkspaceLink } from "../lib/useWorkspaceLink";
 import "./Home.css";
 
 const families = [
@@ -140,7 +140,7 @@ const questions = [
 ] as const;
 
 export function Home() {
-  const session = useSession();
+  const { session, openGroups, link } = useWorkspaceLink();
   return (
     <>
       <main className="home">
@@ -159,7 +159,7 @@ export function Home() {
           <h2>Try the club’s books.</h2>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <button onClick={() => go("/demo")}>Open the demo <span aria-hidden="true">→</span></button>
-            {session.enabled && <button disabled={session.loading} onClick={() => session.signedIn ? go("/groups") : session.signIn()}>{session.signedIn ? "My groups" : "Sign in with your account"}</button>}
+            {session.enabled && <button disabled={session.loading} {...link}>{openGroups ? "My groups" : "Sign in with your account"}</button>}
           </div>
           <div className="footer-links">
             <span className="flex items-center gap-2 font-bold"><Mark />Dues Detective</span>

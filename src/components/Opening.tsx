@@ -2,12 +2,12 @@ import { useState } from "react";
 import receipt from "../assets/receipt.webp";
 import phoneReceipt from "../assets/receipt-phone.webp";
 import { go } from "../lib/router";
-import { useSession } from "../lib/useSession";
+import { useWorkspaceLink } from "../lib/useWorkspaceLink";
 import { Navigation } from "./Navigation";
 import "./Opening.css";
 
 export function Opening() {
-  const session = useSession();
+  const { session, link } = useWorkspaceLink();
   return (
     <section className="opening" aria-labelledby="opening-title">
       <div className="opening-frame">
@@ -25,7 +25,7 @@ export function Opening() {
               </svg>
             </button>
             {session.enabled && (
-              <button disabled={session.loading} onClick={() => session.signedIn ? go("/groups") : session.signIn()}>
+              <button disabled={session.loading} {...link}>
                 Use your own files
               </button>
             )}
