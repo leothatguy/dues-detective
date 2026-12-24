@@ -27,6 +27,7 @@ type Exception = "fitsNoOne" | "conflict";
 export function DemoPage() {
   const start = useMutation(api.batches.startDemo);
   const [demo, setDemo] = useState<{ batchId: Id<"batches">; token: string }>();
+  const data = useQuery(api.batches.board, demo ? { batchId: demo.batchId, demoToken: demo.token } : "skip");
   const [error, setError] = useState("");
   const [request, setRequest] = useState({ fresh: false });
   const started = useRef<typeof request | null>(null);
@@ -54,11 +55,12 @@ export function DemoPage() {
 
   if (error) return <Notice title="The demo could not start" body={error} action={<Button onClick={() => open(false)}>Try again</Button>} />;
   if (!demo) return <Loading text="Opening your private demo…" />;
-  return <BoardPage key={demo.batchId} {...demo} onRestart={() => open(true)} />;
+  return <BoardPage key={demo.batchId} {...demo} data={data} onRestart={() => open(true)} />;
 }
 
-export function BoardPage({ batchId, token, onRestart }: { batchId: Id<"batches">; token?: string; onRestart?: () => void }) {
-  const data = useQuery(api.batches.board, { batchId, demoToken: token });
+export function BoardPage({ batchId, token, onRestart, data }: {
+  batchId: Id<"batches">; token?: string; onRestart?: () => void; data: BoardData | null | undefined;
+}) {
   const session = useSession();
   const give = useMutation(api.answers.give);
   const undoAnswer = useMutation(api.answers.undo);
@@ -153,7 +155,7 @@ export function BoardPage({ batchId, token, onRestart }: { batchId: Id<"batches"
           <div className="batch-meta">
             <span className="kicker">{data.isDemo ? "Demo batch" : "Dues batch"}</span>
             <span>{batch.period}</span>
-            {!data.isDemo && batch.name && batch.name !== data.orgName && <span>{data.orgName}</span>}
+            {!data.isDemo && batch.name && batch.name !== data.orgName && <span className="mobile-group">{data.orgName}</span>}
             {data.isDemo && <span className="hidden sm:inline">Fictional club · Private copy</span>}
           </div>
           <h1>{batch.name || data.orgName}</h1>

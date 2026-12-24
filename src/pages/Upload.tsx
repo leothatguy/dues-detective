@@ -1,4 +1,5 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { useMemo, useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -28,9 +29,8 @@ function samples() {
   downloadCsv("sample-bank-export.csv", [["Date", "Amount", "Sender", "Reference"], ...demoTransfers.map((t) => [t.date, money(t.amount), t.sender, t.reference])]);
 }
 
-export function Upload({ orgId }: { orgId: Id<"orgs"> }) {
+export function Upload({ org }: { org: FunctionReturnType<typeof api.orgs.get> | undefined }) {
   const session = useSession();
-  const org = useQuery(api.orgs.get, session.signedIn ? { orgId } : "skip");
   if (session.loading || (session.signedIn && org === undefined)) {
     return <div className="workspace-frame"><p role="status">Loading your group…</p></div>;
   }
@@ -141,16 +141,7 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
   return (
     <div className="workspace-frame">
       <header className="mb-6">
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 text-sm">
-          <button disabled={working} className="inline-flex min-h-11 items-center gap-2 font-medium text-action hover:underline" onClick={() => go("/groups")}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M14 8H2m5-5L2 8l5 5" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-            Your groups
-          </button>
-          <span aria-hidden="true" className="text-faint">/</span>
-          <span className="min-w-0 text-soft">{name}</span>
-        </div>
+        <p className="mobile-group mb-2 text-sm font-medium text-soft" dir="auto">{name}</p>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <h1 className="page-title">New batch</h1>
           <Button onClick={samples}>Download sample files</Button>
