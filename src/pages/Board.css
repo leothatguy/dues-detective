@@ -138,3 +138,8 @@
   .match-card, .match-preview { padding: .5rem 10px; }
   .choice-name { font-size: .9375rem; gap: .2rem; }
 }
+
+@container board (width < 20rem) {
+  .save-error { position: static; flex-wrap: wrap; gap: .25rem; padding: .45rem; }
+  .save-error button { flex: none; }
+}
