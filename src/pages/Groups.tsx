@@ -7,6 +7,7 @@ import { GroupsPending } from "../components/GroupsPending";
 import { Button, Chip } from "../components/ui";
 import { plural } from "../lib/format";
 import { go } from "../lib/router";
+import { sheetSetupError, type SheetAction, type SheetError } from "../lib/sheetSetup";
 import { useSession } from "../lib/useSession";
 import "./Files.css";
 import "./Groups.css";
@@ -248,19 +249,19 @@ function SheetSettings({ org }: { org: Org }) {
   const create = useAction(api.sheets.create);
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<SheetError>();
   const [signInUrl, setSignInUrl] = useState("");
   const [expanded, setExpanded] = useState(!!org.sheetConnected && !org.sheetId);
   const [showLink, setShowLink] = useState(false);
-  const [pending, setPending] = useState<"connect" | "confirm" | "create" | "save" | null>(null);
+  const [pending, setPending] = useState<SheetAction | null>(null);
   const orgId = org._id;
 
-  const run = async (action: NonNullable<typeof pending>) => {
+  const run = async (action: SheetAction) => {
     if (pending) return;
     setExpanded(true);
     setPending(action);
     setNote("");
-    setError("");
+    setError(undefined);
     try {
       if (action === "connect") {
         setSignInUrl("");
@@ -273,7 +274,7 @@ function SheetSettings({ org }: { org: Org }) {
       } else if (action === "confirm") {
         const ok = await confirm({ orgId });
         if (ok) setSignInUrl("");
-        else setError("Google is not connected yet. Finish signing in, then check again.");
+        else setError({ message: "Google is not connected yet. Finish signing in, then check again." });
       } else {
         if (action === "create") await create({ orgId });
         else await setSheet({ orgId, sheetUrl: link.trim() });
@@ -282,12 +283,7 @@ function SheetSettings({ org }: { org: Org }) {
         setNote(action === "create" ? "Sheet created and linked." : "Sheet linked.");
       }
     } catch (e) {
-      const message = e instanceof Error ? e.message : "";
-      if (message.includes("Google Sheets is not switched on")) setError("Google Sheets is not switched on for this site yet.");
-      else if (message.includes("Paste the full link")) setError("Paste the full link to a Google Sheet.");
-      else if (message.includes("already being created")) setError("A sheet is already being created for this group.");
-      else if (action === "create") setError("We couldn’t confirm the new sheet. Check Google Drive before trying again. If it’s there, use its link.");
-      else setError("Could not update Google Sheets. Check your connection and try again.");
+      setError(sheetSetupError(action, e));
     } finally {
       setPending(null);
     }
@@ -333,7 +329,7 @@ function SheetSettings({ org }: { org: Org }) {
                 <Button type="button" size="sm" disabled={!!pending} onClick={() => {
                   setLink("");
                   setShowLink(false);
-                  setError("");
+                  setError(undefined);
                 }}>Cancel</Button>
               </div>
             </form>
@@ -356,7 +352,7 @@ function SheetSettings({ org }: { org: Org }) {
                 )}
                 <Button size="sm" disabled={!!pending} onClick={() => {
                   setShowLink(true);
-                  setError("");
+                  setError(undefined);
                   setNote("");
                 }}>
                   {org.sheetId ? "Change sheet" : "Use an existing sheet"}
@@ -364,8 +360,8 @@ function SheetSettings({ org }: { org: Org }) {
               </div>
             </>
           )}
-          {error && <p className="mt-2 text-brick" role="alert">{error}</p>}
-          {error && org.sheetConnected && !org.sheetId && !showLink && (
+          {error && <p className="mt-2 text-brick" role="alert">{error.message}</p>}
+          {error?.checkConnection && org.sheetConnected && !org.sheetId && !showLink && (
             <Button size="sm" className="mt-2" disabled={!!pending} onClick={() => void run("confirm")}>Check Google connection</Button>
           )}
           {note && <p className="mt-2 text-pine" role="status">{note}</p>}
