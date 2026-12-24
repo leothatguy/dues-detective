@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import folder from "../assets/group-folder.webp";
+import { GroupDashboard } from "../components/GroupDashboard";
 import { GroupsPending } from "../components/GroupsPending";
 import { Button, ButtonRow, OpenSheetButton, Chip } from "../components/ui";
 import { plural } from "../lib/format";
@@ -180,6 +181,7 @@ function Plus() {
 
 function Group({ org, created, onlyGroup }: { org: Org; created: boolean; onlyGroup: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const [dashboard, setDashboard] = useState(false);
   const hasBatches = org.batches.length > 0;
   const starting = onlyGroup && !hasBatches;
   useEffect(() => {
@@ -199,7 +201,19 @@ function Group({ org, created, onlyGroup }: { org: Org; created: boolean; onlyGr
         {!hasBatches && !starting && (
           <p className="group-hint">Start with your member list and bank export in CSV format.</p>
         )}
-        {!starting && newBatch}
+        {!starting && (
+          <div className="group-head-actions">
+            {hasBatches && (
+              <Button aria-expanded={dashboard} onClick={() => setDashboard(!dashboard)}>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M2 14V9m6 5V2m6 12V6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                </svg>
+                Dashboard
+              </Button>
+            )}
+            {newBatch}
+          </div>
+        )}
       </header>
       {starting && (
         <div className="first-batch">
@@ -217,24 +231,26 @@ function Group({ org, created, onlyGroup }: { org: Org; created: boolean; onlyGr
       {hasBatches && (
         <>
           <div className="perforation" aria-hidden="true" />
-          <ul className="divide-y divide-rule">
-            {org.batches.map((batch) => (
-              <li key={batch._id}>
-                <a href={`/b/${batch._id}`} onClick={(e) => {
-                  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-                  e.preventDefault();
-                  go(e.currentTarget.pathname);
-                }} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-4 hover:text-action">
-                  <div className="min-w-0 flex-[1_1_10rem]">
-                    <p className="font-medium">{batch.period || batch.name}</p>
-                    {batch.period && batch.name !== org.name && <p className="text-sm text-soft">{batch.name}</p>}
-                  </div>
-                  {batch.question ? <Chip tone="amber">Questions open</Chip> : <Chip tone="slate">Nothing to ask</Chip>}
-                  <span className="ml-auto text-action"><Arrow /></span>
-                </a>
-              </li>
-            ))}
-          </ul>
+          {dashboard ? <GroupDashboard orgId={org._id} batches={org.batches} /> : (
+            <ul className="divide-y divide-rule">
+              {org.batches.map((batch) => (
+                <li key={batch._id}>
+                  <a href={`/b/${batch._id}`} onClick={(e) => {
+                    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+                    e.preventDefault();
+                    go(e.currentTarget.pathname);
+                  }} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-4 hover:text-action">
+                    <div className="min-w-0 flex-[1_1_10rem]">
+                      <p className="font-medium">{batch.period || batch.name}</p>
+                      {batch.period && batch.name !== org.name && <p className="text-sm text-soft">{batch.name}</p>}
+                    </div>
+                    {batch.question ? <Chip tone="amber">Questions open</Chip> : <Chip tone="slate">Nothing to ask</Chip>}
+                    <span className="ml-auto text-action"><Arrow /></span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
       <SheetSettings org={org} />
