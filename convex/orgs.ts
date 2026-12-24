@@ -9,6 +9,7 @@
  * A demo batch has no owner. It belongs to whoever holds its random token.
  */
 import { ConvexError, v } from "convex/values";
+import { collections } from "../shared/collections";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { MAX_ROWS } from "./schema";
@@ -161,5 +162,48 @@ export const get = query({
     const identity = await ctx.auth.getUserIdentity();
     const org = await ctx.db.get("orgs", args.orgId);
     return identity && org && org.ownerSubject === identity.subject ? org : null;
+  },
+});
+
+/** Call only after authorizing the batch. All three views use the same marks. */
+export async function readLedger(ctx: QueryCtx, batch: Doc<"batches">) {
+  const batchId = batch._id;
+  const [members, labels, transfers, marks, run] = await Promise.all([
+    ctx.db.query("members").withIndex("by_roster", (q) => q.eq("rosterId", batch.rosterId)).take(MAX_ROWS),
+    ctx.db.query("memberLabels").withIndex("by_batch", (q) => q.eq("batchId", batchId)).take(MAX_ROWS),
+    ctx.db.query("transfers").withIndex("by_batch", (q) => q.eq("batchId", batchId)).take(MAX_ROWS),
+    ctx.db.query("transferLabels").withIndex("by_batch", (q) => q.eq("batchId", batchId)).take(MAX_ROWS),
+    ctx.db.query("solverRuns").withIndex("by_batch", (q) => q.eq("batchId", batchId)).order("desc").first(),
+  ]);
+  const memberLabels = new Map(labels.map((l) => [l.memberId, l]));
+  const transferLabels = new Map(marks.map((l) => [l.transferId, l]));
+  return {
+    batch, run,
+    members: members.map((m) => ({ ...m, mark: memberLabels.get(m._id) ?? null })),
+    transfers: transfers.map((t) => ({ ...t, mark: transferLabels.get(t._id) ?? null })),
+  };
+}
+
+/** Read one period at a time. The group list stays light and older batches
+ * work without a report, migration or recomputing their matches. */
+export const collection = query({
+  args: { orgId: v.id("orgs"), batchId: v.id("batches"), member: v.optional(v.string()) },
+  handler: async (ctx, { orgId, batchId, member }) => {
+    await requireOrg(ctx, orgId);
+    const batch = await ctx.db.get("batches", batchId);
+    if (!batch || batch.orgId !== orgId) return null;
+    const ledger = await readLedger(ctx, batch);
+    const { totals, balances, disputed } = collections(ledger);
+
+    // Show each matching record separately. A code can be reused by another
+    // household in a later upload, and the same name can occur twice.
+    const term = member?.trim().toLowerCase();
+    const matches = term ? ledger.members.filter((m) =>
+      m.code.toLowerCase() === term || m.name.toLowerCase().includes(term)) : [];
+    const rows = matches.slice(0, 5).map((m) => ({
+      id: m._id, code: m.code, name: m.name, household: m.household,
+      due: m.due, balance: balances.get(m._id) ?? null,
+    }));
+    return { totals, disputed, rows, matchCount: matches.length };
   },
 });
