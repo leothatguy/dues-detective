@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-23T16:23:29Z
+- **Last updated:** 2026-12-24T09:40:53Z
 
 ## Partner evidence
 
@@ -195,3 +195,13 @@ undo flow in Chromium with fictional data and simulated services. Published
 the frontend to development and then production. All 62 files matched each
 target's build. Checked the homepage, demo and groups routes on both sites.
 The backend was unchanged.
+
+### 2026-12-24 - f02d4f2
+Grouped the member list and bank export in one folder on the sign-in screen.
+The folder label now shows the group name as the treasurer types. After
+creating a group, the treasurer can see which columns each CSV needs.
+
+Checked both loading messages above their spinners at five screen widths.
+Tested group creation, cancellation and retries with fictional data in
+Chromium. All 30 tests passed, including the CP-SAT comparisons. This
+update has only been tested locally.
