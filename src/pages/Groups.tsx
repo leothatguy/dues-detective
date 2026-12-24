@@ -159,7 +159,7 @@ function GroupLibrary({ orgs }: { orgs: Org[] }) {
       </header>
       <div className="grid gap-7">
         {orgs.slice().reverse().map((org) => (
-          <Group key={org._id} org={org} created={created === org._id} />
+          <Group key={org._id} org={org} created={created === org._id} onlyGroup={orgs.length === 1} />
         ))}
       </div>
       {adding && (
@@ -177,48 +177,65 @@ function Plus() {
   );
 }
 
-function Group({ org, created }: { org: Org; created: boolean }) {
+function Group({ org, created, onlyGroup }: { org: Org; created: boolean; onlyGroup: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const hasBatches = org.batches.length > 0;
+  const starting = onlyGroup && !hasBatches;
   useEffect(() => {
     if (created) heading.current?.focus();
   }, [created]);
 
+  const newBatch = <Button kind="primary" onClick={() => go(`/new/${org._id}`)}><Plus /> New batch</Button>;
   return (
-    <section className="surface files-sheet">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 flex-[1_1_14rem]">
-          <p className="kicker">{plural(org.batches.length, "batch", "batches")}</p>
-          <h2 ref={heading} tabIndex={-1} className="mt-1 text-2xl font-semibold leading-tight tracking-tight">{org.name}</h2>
+    <section className={`surface group-record${starting ? " group-start" : ""}`} aria-labelledby={`group-${org._id}`}>
+      <header className="group-record-head">
+        <img src={folder} width="840" height="740" alt="" />
+        <div className="min-w-0">
+          {hasBatches ? <p className="kicker">{plural(org.batches.length, "batch", "batches")}</p>
+            : created && <p className="kicker" role="status">Group created</p>}
+          <h2 id={`group-${org._id}`} tabIndex={-1} ref={heading}>{org.name}</h2>
         </div>
-        <Button kind="primary" onClick={() => go(`/new/${org._id}`)}>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 2v12M2 8h12" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-          </svg>
-          New batch
-        </Button>
+        {!hasBatches && !starting && (
+          <p className="group-hint">Start with your member list and bank export in CSV format.</p>
+        )}
+        {!starting && newBatch}
       </header>
-      <div className="perforation mt-5" aria-hidden="true" />
-      <ul className="divide-y divide-rule">
-        {org.batches.map((batch) => (
-          <li key={batch._id}>
-            <a href={`/b/${batch._id}`} onClick={(e) => {
-              if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-              e.preventDefault();
-              go(e.currentTarget.pathname);
-            }} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-4 hover:text-action">
-              <div className="min-w-0 flex-[1_1_10rem]">
-                <p className="font-medium">{batch.period || batch.name}</p>
-                {batch.period && batch.name !== org.name && <p className="text-sm text-soft">{batch.name}</p>}
-              </div>
-              {batch.question ? <Chip tone="amber">Questions open</Chip> : <Chip tone="slate">Nothing to ask</Chip>}
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" className="ml-auto text-action" aria-hidden="true">
-                <path d="M2 9h14m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              </svg>
-            </a>
-          </li>
-        ))}
-      </ul>
-      {!org.batches.length && <p className="py-5 text-soft">No batch yet. Start with your member list and bank export.</p>}
+      {starting && (
+        <div className="first-batch">
+          <div>
+            <h3>Start your first batch</h3>
+            <p>Add two CSV files for the same dues period.</p>
+          </div>
+          {newBatch}
+          <dl>
+            <div><dt>Member list</dt><dd>Names and amounts due</dd></div>
+            <div><dt>Bank export</dt><dd>Transfer dates and amounts received</dd></div>
+          </dl>
+        </div>
+      )}
+      {hasBatches && (
+        <>
+          <div className="perforation" aria-hidden="true" />
+          <ul className="divide-y divide-rule">
+            {org.batches.map((batch) => (
+              <li key={batch._id}>
+                <a href={`/b/${batch._id}`} onClick={(e) => {
+                  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+                  e.preventDefault();
+                  go(e.currentTarget.pathname);
+                }} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-4 hover:text-action">
+                  <div className="min-w-0 flex-[1_1_10rem]">
+                    <p className="font-medium">{batch.period || batch.name}</p>
+                    {batch.period && batch.name !== org.name && <p className="text-sm text-soft">{batch.name}</p>}
+                  </div>
+                  {batch.question ? <Chip tone="amber">Questions open</Chip> : <Chip tone="slate">Nothing to ask</Chip>}
+                  <span className="ml-auto text-action"><Arrow /></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <SheetSettings org={org} />
     </section>
   );
