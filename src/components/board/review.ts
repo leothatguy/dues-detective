@@ -67,3 +67,14 @@ export function matchImpact(data: BoardData, transfer: TransferRow, choice: Matc
       ? [{ id: _id, name, status: mark[side] }] : []);
   return changes.length === count.settles ? { ...count, changes } : count;
 }
+
+/** Only preselect a placement the batch has verified. A short list alone
+ * is not proof, especially during a background check. */
+export function placedChoice(
+  mark: Pick<NonNullable<TransferRow["mark"]>, "label" | "checked" | "options"> | null,
+  disputed: boolean,
+) {
+  if (disputed || mark?.label !== "placed" || !mark.checked) return;
+  const open = mark.options.filter((o) => o.possible !== false);
+  if (open.length === 1 && open[0].possible === true && open[0].memberIds.length) return open[0];
+}
