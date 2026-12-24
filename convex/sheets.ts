@@ -19,6 +19,34 @@ const VERSION = "20261218_00"; // pinned toolkit version, so a Composio release 
 const composio = () => new Composio({ apiKey: env.COMPOSIO_API_KEY });
 const money = (minor: number) => (minor / 100).toFixed(2);
 
+/** Create one spreadsheet in the group's connected account, then reuse it for report tabs. */
+export const create = action({
+  args: { orgId: v.id("orgs") },
+  handler: async (ctx, { orgId }): Promise<string> => {
+    if (!env.COMPOSIO_API_KEY) throw new ConvexError("Google Sheets is not switched on for this site yet.");
+    const request = await ctx.runMutation(internal.orgs.beginSheetCreation, { orgId });
+    if (request.existing !== undefined) return request.existing;
+
+    const sheetId = await watched("sheets.create", {}, async () => {
+      const result = await composio().tools.execute("GOOGLESHEETS_CREATE_GOOGLE_SHEET1", {
+        userId: orgId, version: VERSION, arguments: { title: request.name },
+      });
+      const id = result.data.spreadsheetId;
+      if (!result.successful || typeof id !== "string" || !/^[a-zA-Z0-9_-]{20,}$/.test(id)) {
+        throw new Error("Composio did not confirm a new Google spreadsheet.");
+      }
+      return id;
+    }).catch(() => undefined);
+
+    // Release the reservation on failure too. Never automatically retry a Drive write.
+    const saved = await ctx.runMutation(internal.orgs.finishSheetCreation, {
+      orgId, startedAt: request.startedAt, sheetId,
+    });
+    if (!saved) throw new ConvexError("Could not confirm the new sheet. Check Google Drive before trying again.");
+    return saved;
+  },
+});
+
 export const writeReport = internalAction({
   args: { reportId: v.id("reports") },
   handler: async (ctx, { reportId }) => {
