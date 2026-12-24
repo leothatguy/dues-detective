@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-24T10:30:32Z
+- **Last updated:** 2026-12-24T11:00:20Z
 
 ## Partner evidence
 
@@ -215,3 +215,12 @@ can show the groups immediately.
 All 37 tests passed, including the solver comparisons. Checked sign-in,
 retries and quick returns in Chromium at phone and desktop widths with
 simulated service delays. The live site still runs the previous release.
+
+### 2026-12-24 - e9ba071
+Added a white workspace header that stays in view while scrolling. The
+account menu gives treasurers access to their groups, the demo and sign-out.
+On phones, the group name sits above the new batch title.
+
+All 40 tests passed, including the solver comparisons. Checked keyboard
+navigation, long names, enlarged text and switching between groups and
+batches in Chromium with fictional accounts. No deployment this session.

@@ -123,6 +123,10 @@ npm test
 - `tests/matching.test.ts` checks the engine against a brute-force definition
   of each label on 400 random batches, in both of its modes.
 - `tests/demo.test.ts` pins the demo story.
+- `tests/restore.test.ts` checks which pages can restore a session and how
+  the app handles an interrupted sign-in.
+- `tests/account.test.ts` checks initials and the header label for accounts
+  with and without a display name.
 - `tests/cpsat.test.ts` runs the **same CP-SAT script the sandbox gets** on your
   machine and checks it agrees with the engine on every fact. It needs a Python
   with OR-Tools and is skipped without one:
