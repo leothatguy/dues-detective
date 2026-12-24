@@ -1,0 +1,100 @@
+.account {
+  position: relative;
+  margin-inline-start: auto;
+  font-size: .8125rem;
+  letter-spacing: -.01em;
+}
+.account-toggle, .account-identity, .account-panel button {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+}
+.account-toggle {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  font-weight: 550;
+  border-radius: .5rem;
+}
+.account-name {
+  max-width: min(14rem, 22vw);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.account-toggle svg { color: var(--color-soft); }
+.account-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.account-toggle:hover .account-name { color: var(--color-action); }
+
+/* The folded corner echoes the two sheets in the upload form. */
+.account-badge {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding-top: .125rem;
+  background: var(--color-cobalt);
+  color: white;
+  font-size: .75rem;
+  font-weight: 640;
+  line-height: 1;
+  border-radius: .4375rem 0 .4375rem .4375rem;
+  clip-path: polygon(0 0, 72% 0, 100% 28%, 100% 100%, 0 100%);
+}
+.account-badge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28%;
+  height: 28%;
+  border-bottom-left-radius: .125rem;
+  background: var(--color-ice);
+}
+.account-panel {
+  position: absolute;
+  top: calc(100% + .125rem);
+  right: 0;
+  width: min(15rem, 100vw - 2rem);
+  max-height: calc(100dvh - 5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+  border: 1px solid var(--color-rule);
+  border-radius: .8125rem;
+  padding: .375rem;
+  box-shadow: 0 10px 32px #0c122822, 0 1px 3px #0c122809;
+}
+.account-identity {
+  padding: .625rem .5rem .8125rem;
+  margin-bottom: .25rem;
+  border-bottom: 1px solid var(--color-rule);
+  overflow-wrap: anywhere;
+}
+.account-panel button {
+  width: 100%;
+  padding: .5rem .5625rem;
+  min-height: 2.4375rem;
+  border-radius: .4375rem;
+}
+.account-panel svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  color: var(--color-soft);
+}
+.account-panel button:hover, .account-panel button:focus-visible { background: var(--color-mist); }
+.account-panel button:focus-visible { outline-offset: -2px; }
+@media (width < 40rem) {
+  .account-name { display: none; }
+  .account-toggle { gap: .375rem; }
+}
+@media (width < 22rem) {
+  .account-toggle svg { display: none; }
+}
