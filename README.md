@@ -145,7 +145,7 @@ npm test
 - A transfer can cover several members only when they share a household in the member list.
 - It reads CSV files. It does not read PDF statements.
 - Limits per batch: 1,500 members and 2,500 transfers.
-- A sign-in session is held in memory, because the app has no sign-in domain of its own. After a reload it is restored through the hosted sign-in page, which takes a moment. No token is kept in the browser's storage.
+- The hosted app keeps sign-in tokens in memory. Reloading a private page can take you through WorkOS once to restore your session. The homepage and demo open without that trip. Your groups stay hidden until Convex confirms access.
 
 Built for [Build Break](https://buildbreak.sh). See [`hackathon.md`](hackathon.md) for the build log.
 

@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-24T09:40:53Z
+- **Last updated:** 2026-12-24T10:30:32Z
 
 ## Partner evidence
 
@@ -205,3 +205,13 @@ Checked both loading messages above their spinners at five screen widths.
 Tested group creation, cancellation and retries with fictional data in
 Chromium. All 30 tests passed, including the CP-SAT comparisons. This
 update has only been tested locally.
+
+### 2026-12-24 - 00d2c09
+The homepage and demo now open without a trip through hosted sign-in.
+The groups page shows its layout while WorkOS and Convex confirm access.
+It keeps the list up to date for a minute after leaving so a quick return
+can show the groups immediately.
+
+All 37 tests passed, including the solver comparisons. Checked sign-in,
+retries and quick returns in Chromium at phone and desktop widths with
+simulated service delays. The live site still runs the previous release.
