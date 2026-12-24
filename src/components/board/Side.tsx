@@ -2,7 +2,7 @@ import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { plural } from "../../lib/format";
-import { Button } from "../ui";
+import { Button, ButtonRow } from "../ui";
 import { Switch } from "./Controls";
 import { type BoardData, useBoard } from "./context";
 
@@ -94,12 +94,12 @@ function Assumptions() {
           <p className="text-[0.8125rem] leading-relaxed text-soft" role="status">
             Applying these changes will recheck the whole batch. Existing answers stay on file.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <ButtonRow className="mt-3">
             <Button size="sm" kind="primary" disabled={disabled} onClick={() => void withWrite(save)}>
               {saving ? "Applying…" : "Apply changes"}
             </Button>
             <Button size="sm" disabled={saving} onClick={() => reset("Changes cancelled.")}>Cancel</Button>
-          </div>
+          </ButtonRow>
           {failed && <p role="alert" className="mt-2 text-sm text-brick">Could not save these changes. Review your settings and try again.</p>}
         </div>
       )}

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { money, plural } from "../../lib/format";
-import { Button } from "../ui";
+import { Button, ButtonRow } from "../ui";
 import { useBoard } from "./context";
 import "./Registers.css";
 
@@ -62,10 +62,10 @@ export function MemberPicker({ onPick, onCancel, amount }: { onPick: (ids: Id<"m
           </p>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <ButtonRow>
         <Button kind="primary" size="sm" disabled={!chosen.length || busy} onClick={() => onPick(chosen)}>{busy ? "Saving…" : "Confirm"}</Button>
         <Button kind="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-      </div>
+      </ButtonRow>
     </fieldset>
   );
 }

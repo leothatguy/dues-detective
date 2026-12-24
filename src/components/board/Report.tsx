@@ -5,7 +5,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { downloadCsv, money, plural } from "../../lib/format";
 import { go } from "../../lib/router";
-import { Button } from "../ui";
+import { Button, ButtonRow, OpenSheetButton } from "../ui";
 import { type BoardData, useBoard } from "./context";
 
 type Snapshot = BoardData["reports"][number];
@@ -138,14 +138,12 @@ function SavedReport({ report }: { report: Snapshot }) {
         <Total label="Collected" value={money(totals.collected)} />
       </dl>
       <div className="perforation my-4" aria-hidden="true" />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="status" className="min-w-0 flex-1 basis-48 text-sm text-soft">
+      <ButtonRow className="justify-between gap-x-1">
+        <div role="status" className="min-w-0 max-w-full text-sm text-soft">
           {report.sheet === "none" && "CSV only"}
           {report.sheet === "writing" && "Writing to Google Sheets…"}
           {report.sheet === "written" && (report.sheetUrl ? (
-            <a href={report.sheetUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-action underline underline-offset-4">
-              Open in Google Sheets <span aria-hidden="true">↗</span>
-            </a>
+            <OpenSheetButton href={report.sheetUrl} kind="link" />
           ) : "Saved to Google Sheets. No link available.")}
           {report.sheet === "failed" && (
             <p className="text-brick">
@@ -165,7 +163,7 @@ function SavedReport({ report }: { report: Snapshot }) {
           </svg>
           {downloading ? "Downloading…" : "Download CSV"}
         </Button>
-      </div>
+      </ButtonRow>
       {error && <p role="alert" className="mt-2 text-sm text-brick">{error}</p>}
     </li>
   );

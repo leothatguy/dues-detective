@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { money, plural, shortDate } from "../../lib/format";
 import { TRANSFER } from "../../lib/labels";
-import { Button } from "../ui";
+import { Button, ButtonRow } from "../ui";
 import { Pills } from "./Controls";
 import { openOptions, type TransferRow, useBoard, who } from "./context";
 import { MemberPicker } from "./MemberPicker";
@@ -182,14 +182,14 @@ function Detail({ t, restoreFocus }: { t: TransferRow; restoreFocus: (trigger: E
         </ul>
       )}
       {!decided && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <ButtonRow className="mt-3">
           <Button size="sm" id={pickerButton} aria-expanded={picking} disabled={ctx.busy} onClick={() => setPicking(!picking)}>Someone else…</Button>
           {mark.label !== "notDues" && !options.some((o) => !o.memberIds.length) && (
             <Button size="sm" disabled={ctx.busy} onClick={() => void save("notDues", () => ctx.answer(t._id, "notDues", []))}>
               {pending === "notDues" ? "Saving…" : "Mark as not dues"}
             </Button>
           )}
-        </div>
+        </ButtonRow>
       )}
       {picking && <MemberPicker amount={t.amount}
         onCancel={() => { setPicking(false); document.getElementById(pickerButton)?.focus(); }}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { api } from "../../convex/_generated/api";
 import folder from "../assets/group-folder.webp";
 import { GroupsPending } from "../components/GroupsPending";
-import { Button, Chip } from "../components/ui";
+import { Button, ButtonRow, OpenSheetButton, Chip } from "../components/ui";
 import { plural } from "../lib/format";
 import { go } from "../lib/router";
 import { sheetSetupError, type SheetAction, type SheetError } from "../lib/sheetSetup";
@@ -324,14 +324,14 @@ function SheetSettings({ org }: { org: Org }) {
                   className="files-field mt-2 block w-full" disabled={!!pending} />
               </label>
               <p className="mt-2 text-soft">Choose a sheet you can edit. Anyone who can view it will see future reports.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <ButtonRow className="mt-3">
                 <Button kind="primary" size="sm" type="submit" disabled={!!pending || !link.trim()}>{pending === "save" ? "Saving…" : "Save"}</Button>
                 <Button type="button" size="sm" disabled={!!pending} onClick={() => {
                   setLink("");
                   setShowLink(false);
                   setError(undefined);
                 }}>Cancel</Button>
-              </div>
+              </ButtonRow>
             </form>
           ) : (
             <>
@@ -340,11 +340,9 @@ function SheetSettings({ org }: { org: Org }) {
                   ? "Each new report goes into its own tab in this spreadsheet."
                   : <>Create “<bdi className="font-medium text-ink">{org.name}</bdi>” in your Google Drive. Each new report gets its own tab.</>}
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <ButtonRow className="mt-3">
                 {org.sheetId ? (
-                  <a href={`https://docs.google.com/spreadsheets/d/${org.sheetId}/edit`} target="_blank" rel="noreferrer" className="control control-sm control-primary">
-                    Open in Google Sheets <span aria-hidden="true">↗</span>
-                  </a>
+                  <OpenSheetButton href={`https://docs.google.com/spreadsheets/d/${org.sheetId}/edit`} />
                 ) : (
                   <Button kind="primary" size="sm" disabled={!!pending} onClick={() => void run("create")}>
                     {pending === "create" ? "Creating sheet…" : "Create a sheet for me"}
@@ -357,7 +355,7 @@ function SheetSettings({ org }: { org: Org }) {
                 }}>
                   {org.sheetId ? "Change sheet" : "Use an existing sheet"}
                 </Button>
-              </div>
+              </ButtonRow>
             </>
           )}
           {error && <p className="mt-2 text-brick" role="alert">{error.message}</p>}
