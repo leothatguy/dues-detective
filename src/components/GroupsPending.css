@@ -1,4 +1,4 @@
-.group-library { max-width: 65rem; }
+.workspace-frame.group-library, .workspace-nav:has(+ main .group-library) .nav-frame { max-width: 65rem; }
 .group-pending { padding-inline: clamp(1.125rem, 2.5vw, 2rem); }
 .group-placeholder { display: flex; gap: 1.25rem; padding-block: 1.65rem; align-items: center; }
 .group-placeholder img { width: 5rem; }

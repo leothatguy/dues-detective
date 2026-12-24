@@ -1,5 +1,9 @@
+.workspace-nav:has(+ main .group-stage) .nav-frame {
+  max-width: calc(70rem + 8.8vw);
+  padding-inline: 4.4vw;
+}
 .group-stage {
-  min-height: calc(100svh - 4.25rem - 1px);
+  min-height: calc(100svh - var(--nav-height) - 1px);
   display: grid;
   place-items: center;
   padding: clamp(1.5rem, 5vh, 4rem) 4.4vw;
@@ -203,7 +207,6 @@ body:has(.group-dialog[open]) { overflow: hidden; }
   .group-dialog { width: min(32rem, 100vw - 2rem); border-radius: 1.25rem; }
 }
 @media (width < 40rem) {
-  .group-stage { min-height: calc(100svh - 3.75rem - 1px); }
   .group-record-head { grid-template-columns: auto minmax(0, 1fr); gap: .625rem; padding-block: 1.25rem; }
   .group-record-head img { width: 3.25rem; grid-row: auto; }
   .group-record-head button { grid-area: auto / 1 / auto / -1; margin-top: .375rem; }
