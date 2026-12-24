@@ -239,23 +239,14 @@ function subsetsThatAddUp(pool: number[], must: Set<number> | null, target: numb
   return out;
 }
 
-function candidatesFor(t: Transfer, members: Member[], names: Names, a: Assumptions, ans: AnswerIndex): Candidates {
-  const base: Candidates = { evidence: "none", options: [], skipped: null, named: [], token: "", ruledOut: [] };
-  if (ans.notDues.has(t.id)) return { ...base, evidence: "answer", skipped: "notDues" };
-  const confirmed = ans.confirm.get(t.id);
-  if (confirmed) {
-    const sum = confirmed.reduce((s, i) => s + members[i].due, 0);
-    return { ...base, evidence: "answer", options: [{ m: confirmed, part: sum > t.amount, notDues: false, hint: 0 }] };
-  }
-
-  const ref = words(t.reference);
+function readReference(reference: string, names: Names) {
+  const ref = words(reference);
   const refSet = new Set(ref);
   for (let i = 0; i + 1 < ref.length; i++) refSet.add(ref[i] + ref[i + 1]); // "M 014" -> "M014"
-  const senderSet = new Set(words(t.sender));
 
   const byCode: number[] = [], byFull: number[] = [], byPart: number[] = [];
   let token = "";
-  members.forEach((_, i) => {
+  names.members.forEach((_, i) => {
     if (names.code[i].length >= 2 && refSet.has(names.code[i])) { byCode.push(i); return; }
     const first = names.first[i], last = names.last[i];
     if (first && last && first !== last && refSet.has(first) && refSet.has(last)) { byFull.push(i); return; }
@@ -266,6 +257,32 @@ function candidatesFor(t: Transfer, members: Member[], names: Names, a: Assumpti
   const named = [...byCode, ...byFull].sort((x, y) => x - y);
   const evidence: Evidence = byCode.length ? "code" : byFull.length ? "fullName" : byPart.length ? "partName" : "none";
   const anchor = named.length ? named : byPart;
+  return { evidence, named, anchor, token };
+}
+
+/** An unmatched transfer may still name a member. Hold their reminder
+ * until the treasurer checks the amount or excludes the transfer. */
+export function unmatchedMembers(members: Member[], references: string[]): Set<string> {
+  const ids = new Set<string>();
+  if (!references.length) return ids;
+  const names = new Names(members);
+  for (const reference of references) {
+    for (const index of readReference(reference, names).anchor) ids.add(members[index].id);
+  }
+  return ids;
+}
+
+function candidatesFor(t: Transfer, members: Member[], names: Names, a: Assumptions, ans: AnswerIndex): Candidates {
+  const base: Candidates = { evidence: "none", options: [], skipped: null, named: [], token: "", ruledOut: [] };
+  if (ans.notDues.has(t.id)) return { ...base, evidence: "answer", skipped: "notDues" };
+  const confirmed = ans.confirm.get(t.id);
+  if (confirmed) {
+    const sum = confirmed.reduce((s, i) => s + members[i].due, 0);
+    return { ...base, evidence: "answer", options: [{ m: confirmed, part: sum > t.amount, notDues: false, hint: 0 }] };
+  }
+
+  const { evidence, named, anchor, token } = readReference(t.reference, names);
+  const senderSet = new Set(words(t.sender));
   const sets: number[][] = [];
   const seen = new Set<string>();
   const push = (s: number[]) => { const k = s.join(","); if (!seen.has(k)) { seen.add(k); sets.push(s); } };
