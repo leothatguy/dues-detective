@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-24T11:00:20Z
+- **Last updated:** 2026-12-24T11:41:10Z
 
 ## Partner evidence
 
@@ -216,11 +216,15 @@ All 37 tests passed, including the solver comparisons. Checked sign-in,
 retries and quick returns in Chromium at phone and desktop widths with
 simulated service delays. The live site still runs the previous release.
 
-### 2026-12-24 - e9ba071
+### 2026-12-24 - ac013bf
 Added a white workspace header that stays in view while scrolling. The
 account menu gives treasurers access to their groups, the demo and sign-out.
-On phones, the group name sits above the new batch title.
+On phones, the group name sits above the new batch title. A recessed D now
+frames the folder on the sign-in and group creation screens. The label
+shows the group name as the treasurer types.
 
 All 40 tests passed, including the solver comparisons. Checked keyboard
 navigation, long names, enlarged text and switching between groups and
-batches in Chromium with fictional accounts. No deployment this session.
+batches in Chromium with fictional accounts. Also checked group creation,
+cancellation and retries at 14 viewport and text size combinations.
+No deployment this session.
