@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Start the WorkOS connection while the workspace scripts download.
+      if (/^\/(groups$|b\/|new\/)/.test(location.pathname)) {
+        const link = document.createElement("link");
+        link.rel = "preconnect";
+        link.href = "https://api.workos.com";
+        link.crossOrigin = "use-credentials";
+        document.head.append(link);
+      }
+    </script>
     <meta name="description" content="Dues Detective shows a treasurer where bank transfers could match members in more than one valid way, then asks the one question that settles the most. It never guesses who paid." />
     <meta property="og:title" content="Dues Detective" />
     <meta property="og:description" content="Who paid for whom? Every way the books could balance, and the one question that settles the most." />

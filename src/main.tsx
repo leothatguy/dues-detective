@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App, { Crashed } from "./App";
 import "./index.css";
+import { isWorkspace } from "./lib/restore";
 import { Providers } from "./lib/session";
 
 // Sentry in the browser: render errors and failed Convex calls. The Convex actions report through convex/monitoring.ts.
@@ -20,6 +21,10 @@ if (dsn) {
 }
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
+// Convex connects lazily. Overlap its socket handshake with WorkOS startup.
+if (import.meta.env.VITE_WORKOS_CLIENT_ID && isWorkspace(location.pathname)) {
+  convex.connectionState();
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
