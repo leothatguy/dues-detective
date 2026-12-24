@@ -78,14 +78,46 @@ export const create = mutation({
   },
 });
 
+// A second tab must not create another file while Google is handling the first.
+// Let a new attempt through if the action was interrupted before it could finish.
+function checkSheetIdle(org: Doc<"orgs">) {
+  if (org.sheetCreationStartedAt !== undefined && Date.now() - org.sheetCreationStartedAt < 10 * 60_000) {
+    throw new ConvexError("A sheet is already being created for this group.");
+  }
+}
+
+export const beginSheetCreation = internalMutation({
+  args: { orgId: v.id("orgs") },
+  handler: async (ctx, { orgId }) => {
+    const org = await requireOrg(ctx, orgId);
+    if (!org.sheetConnected) throw new ConvexError("Connect Google first.");
+    if (org.sheetId) return { existing: org.sheetId } as const;
+    checkSheetIdle(org);
+    const startedAt = Date.now();
+    await ctx.db.patch("orgs", orgId, { sheetCreationStartedAt: startedAt });
+    return { name: org.name, startedAt } as const;
+  },
+});
+
+export const finishSheetCreation = internalMutation({
+  args: { orgId: v.id("orgs"), startedAt: v.number(), sheetId: v.optional(v.string()) },
+  handler: async (ctx, { orgId, startedAt, sheetId }) => {
+    const org = await requireOrg(ctx, orgId);
+    if (org.sheetCreationStartedAt !== startedAt || org.sheetId) return org.sheetId;
+    await ctx.db.patch("orgs", orgId, { sheetId, sheetCreationStartedAt: undefined });
+    return sheetId;
+  },
+});
+
 /** Point report tabs at a Google Sheet the treasurer owns. */
 export const setSheet = mutation({
   args: { orgId: v.id("orgs"), sheetUrl: v.string() },
   handler: async (ctx, args) => {
     const org = await requireOrg(ctx, args.orgId);
+    checkSheetIdle(org);
     const id = /\/d\/([a-zA-Z0-9_-]{20,})/.exec(args.sheetUrl)?.[1] ?? (/^[a-zA-Z0-9_-]{20,}$/.test(args.sheetUrl.trim()) ? args.sheetUrl.trim() : null);
     if (!id) throw new ConvexError("Paste the full link to a Google Sheet.");
-    await ctx.db.patch("orgs", org._id, { sheetId: id });
+    await ctx.db.patch("orgs", org._id, { sheetId: id, sheetCreationStartedAt: undefined });
   },
 });
 

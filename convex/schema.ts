@@ -42,6 +42,7 @@ export default defineSchema({
     workosOrgId: v.optional(v.string()),
     sheetId: v.optional(v.string()), // Google Sheet that receives report tabs, via Composio
     sheetConnected: v.optional(v.boolean()),
+    sheetCreationStartedAt: v.optional(v.number()),
   }).index("by_owner", ["ownerSubject"]),
 
   // A visitor's private copy of the demo batch. Swept by a cron after 24 hours.
