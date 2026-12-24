@@ -7,9 +7,10 @@
  * Google Sheet through Composio (./sheets.ts).
  */
 import { ConvexError, v } from "convex/values";
+import { collections } from "../shared/collections";
 import { internal } from "./_generated/api";
 import { env, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { openBatch, requireBatch } from "./orgs";
+import { openBatch, readLedger, requireBatch } from "./orgs";
 import { MAX_ROWS } from "./schema";
 import { limits } from "./solve";
 
@@ -22,21 +23,18 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const { batch, actor } = await requireBatch(ctx, args.batchId, args.demoToken);
     if (batch.solvedVersion !== batch.version) throw new ConvexError("The batch is still being checked. Try again in a moment.");
-    const [members, labels, transfers, earlier, org] = await Promise.all([
-      ctx.db.query("members").withIndex("by_roster", (q) => q.eq("rosterId", batch.rosterId)).take(MAX_ROWS),
-      ctx.db.query("memberLabels").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
-      ctx.db.query("transfers").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
+    const [ledger, earlier, org] = await Promise.all([
+      readLedger(ctx, batch),
       ctx.db.query("reports").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
       batch.orgId ? ctx.db.get("orgs", batch.orgId) : null,
     ]);
-    const mark = new Map(labels.map((l) => [l.memberId, l]));
-    const amount = new Map(transfers.map((t) => [t._id, t.amount]));
-    const totals = { paid: 0, partPaid: 0, unpaid: 0, undecided: 0, collected: 0 };
-    const rows = members.map((m) => {
-      const l = mark.get(m._id);
-      const label = l?.label ?? "unpaid";
-      if (label === "paid") { totals.paid++; totals.collected += m.due; }
-      else if (label === "partPaid") { totals.partPaid++; totals.collected += l?.paidBy ? (amount.get(l.paidBy) ?? 0) : 0; }
+    const { collected } = collections(ledger).totals;
+    const totals = { paid: 0, partPaid: 0, unpaid: 0, undecided: 0, collected };
+    const rows = ledger.members.map((m) => {
+      const l = m.mark;
+      const label = l?.label ?? "depends";
+      if (label === "paid") totals.paid++;
+      else if (label === "partPaid") totals.partPaid++;
       else if (label === "unpaid") totals.unpaid++;
       else totals.undecided++;
       return { code: m.code, name: m.name, household: m.household, due: m.due, status: WORDS[label], reason: l?.why ?? "" };
