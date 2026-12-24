@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-24T18:11:01Z
+- **Last updated:** 2026-12-24T19:03:36Z
 
 ## Partner evidence
 
@@ -216,7 +216,7 @@ All 37 tests passed, including the solver comparisons. Checked sign-in,
 retries and quick returns in Chromium at phone and desktop widths with
 simulated service delays. The live site still runs the previous release.
 
-### 2026-12-24 - d4a1e56
+### 2026-12-24 - dcefb62
 Added a white workspace header that stays in view while scrolling. The
 account menu gives treasurers access to their groups, the demo and sign-out.
 On phones, the group name sits above the new batch title. A recessed D now
@@ -264,3 +264,9 @@ in-memory Convex database. All 57 tests passed. Ran the demo offline
 at nine screen and text sizes and checked 87 transfer layouts, including
 manual matches, cancellation, a failed save and retry. No live batch
 was changed.
+
+Confirm, Review and Someone else now share a row. A single verified match
+starts selected. When several matches fit, the treasurer picks one and can
+save it directly or preview its effects first. All 60 tests passed, along
+with nine offline demo runs and 194 checks of the Transfers screen. These
+covered keyboard selection, switching matches, retry and undo.
