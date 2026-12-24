@@ -1,15 +1,18 @@
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useMemo, useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { demoMembers, demoTransfers } from "../../shared/demoBatch";
-import { Button } from "../components/ui";
+import { Button, ButtonRow } from "../components/ui";
 import { guess, monthFirst, readCsv, type Table, toIsoDate, toMinor } from "../lib/csv";
 import { downloadCsv, listNames, money, plural } from "../lib/format";
+import { useGroups } from "../lib/useGroups";
 import { useSession } from "../lib/useSession";
 import { go } from "../lib/router";
 import "./Files.css";
+
+const batchDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 const MEMBER_FIELDS = [
   { id: "name", label: "Member name", words: ["name", "member", "full name"], required: true },
@@ -105,6 +108,11 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
   const create = useMutation(api.batches.createFromUpload);
   const members = useCsv(MEMBER_FIELDS);
   const transfers = useCsv(TRANSFER_FIELDS);
+  const batches = useGroups(true)?.find((org) => org._id === orgId)?.batches ?? [];
+  const periodCounts = new Map<string, number>();
+  for (const batch of batches) periodCounts.set(batch.period, (periodCounts.get(batch.period) ?? 0) + 1);
+  const [sourceBatchId, setSourceBatchId] = useState<Id<"batches">>();
+  const previous = useQuery(api.batches.memberList, sourceBatchId ? { orgId, batchId: sourceBatchId } : "skip");
   const [period, setPeriod] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -122,15 +130,25 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
       date: toIsoDate(cell(r, fields.date), usDates), amount: toMinor(cell(r, fields.amount)), sender: cell(r, fields.sender), reference: cell(r, fields.reference),
     })), (t) => t.amount > 0);
   }, [transfers.table, transfers.map]);
-  const ready = [members, transfers].every((file) => !file.reading && !file.error && !file.missing.length)
-    && memberRows.valid.length > 0 && memberRows.valid.length <= 1500 && transferRows.valid.length > 0 && transferRows.valid.length <= 2500;
+  const sourceBatch = batches.find((batch) => batch._id === sourceBatchId);
+  const memberCount = sourceBatchId ? previous?.count ?? 0 : memberRows.valid.length;
+  const ready = (sourceBatchId ? !!sourceBatch : !members.reading && !members.error && !members.missing.length)
+    && memberCount > 0 && memberCount <= 1500
+    && !transfers.reading && !transfers.error && !transfers.missing.length
+    && transferRows.valid.length > 0 && transferRows.valid.length <= 2500;
+
+  const chooseSource = (id?: Id<"batches">) => {
+    setSourceBatchId(id);
+    setError("");
+  };
 
   const submit = async () => {
     if (!ready || working) return;
     setWorking(true);
     setError("");
     try {
-      const batchId = await create({ orgId, name, period: period.trim() || "This period", members: memberRows.valid, transfers: transferRows.valid });
+      const source = sourceBatchId ? { sourceBatchId } : { members: memberRows.valid };
+      const batchId = await create({ orgId, name, period: period.trim() || "This period", ...source, transfers: transferRows.valid });
       if (location.pathname === `/new/${orgId}`) go(`/b/${batchId}`);
     } catch {
       setError("Could not create the batch. Your files and column choices are still here. Check your connection and try again.");
@@ -146,27 +164,76 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
           <h1 className="page-title">New batch</h1>
           <Button onClick={samples}>Download sample files</Button>
         </div>
-        <p className="mt-3 text-soft">Choose two CSV files for the same period. Remove bank account numbers first.</p>
+        <p className="mt-3 text-soft">
+          {batches.length ? "Upload a member list or reuse one from this group. Add a bank export for the new period." : "Choose two CSV files for the same period."}
+          {" "}Remove bank account numbers first.
+        </p>
       </header>
       <div className="grid items-start gap-5 md:grid-cols-2">
-        <Drop title="Member list" file={members} disabled={working} skipped={memberRows.skipped} limit={1500}
-          hint="One row per member with their name and the amount they owe.">
-          {memberRows.valid.slice(0, 10).map((m, i) => (
-            <li key={i}>
-              <span>{m.name}<span className="block text-sm text-soft">{[m.code, m.household].filter(Boolean).join(" · ")}</span></span>
-              <span className="num">{money(m.due)}</span>
-            </li>
-          ))}
-        </Drop>
-        <Drop title="Bank export" file={transfers} disabled={working} skipped={transferRows.skipped} limit={2500}
-          hint="One row per transfer with its date, amount received and any reference.">
-          {transferRows.valid.slice(0, 10).map((t, i) => (
-            <li key={i}>
-              <span>{t.reference || "(blank reference)"}<span className="block text-sm text-soft">{[t.date || "No date", t.sender].filter(Boolean).join(" · ")}</span></span>
-              <span className="num">{money(t.amount)}</span>
-            </li>
-          ))}
-        </Drop>
+        <FileCard title="Member list" hint={sourceBatchId
+          ? "Copy names, codes, households and dues. Payments and answers start fresh."
+          : "One row per member with their name and the amount they owe."}
+          busy={sourceBatchId ? !!sourceBatch && previous === undefined : members.reading}>
+          {(batches.length > 0 || sourceBatchId) && (
+            <ButtonRow className="mb-4">
+              <Button size="sm" kind={sourceBatchId ? "quiet" : "primary"} aria-pressed={!sourceBatchId}
+                disabled={working} onClick={() => chooseSource()}>Upload CSV</Button>
+              <Button size="sm" kind={sourceBatchId ? "primary" : "quiet"} aria-pressed={!!sourceBatchId}
+                disabled={working || members.reading || !batches.length}
+                onClick={() => chooseSource(sourceBatch?._id ?? batches[0]._id)}>Reuse member list</Button>
+            </ButtonRow>
+          )}
+          {sourceBatchId ? (
+            <>
+              <label className="block text-sm font-medium">
+                Previous batch
+                <select value={sourceBatchId} disabled={working || !batches.length} className="files-field mt-1.5 block w-full text-ellipsis"
+                  onChange={(e) => chooseSource(e.target.value as Id<"batches">)}>
+                  {!sourceBatch && <option value={sourceBatchId} disabled>Unavailable batch</option>}
+                  {batches.map((batch) => (
+                    <option key={batch._id} value={batch._id}>
+                      {batch.period}{(periodCounts.get(batch.period) ?? 0) > 1 && ` · ${batchDate.format(batch._creationTime)}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {sourceBatch && (
+                <p className="mt-1.5 text-xs text-soft">
+                  <span className={sourceBatch.period.length <= 22 ? "@min-[14rem]/file:hidden" : ""}>{sourceBatch.period} · </span>
+                  Created {batchDate.format(sourceBatch._creationTime)}
+                </p>
+              )}
+              {!sourceBatch || previous === null ? (
+                <p role="alert" className="mt-3 text-sm text-brick">This member list is unavailable. Choose another batch or upload a CSV.</p>
+              ) : previous === undefined ? (
+                <p role="status" className="mt-3 text-sm text-soft">Loading the member list…</p>
+              ) : (
+                <>
+                  <div className="perforation my-4" aria-hidden="true" />
+                  <p role="status" className="flex flex-wrap justify-between gap-1 text-sm font-medium">
+                    <span>{plural(previous.count, "member")}</span>
+                    <span className="num">{money(previous.totalDue)} due</span>
+                  </p>
+                  <Preview count={previous.count}><MemberRows rows={previous.preview} /></Preview>
+                </>
+              )}
+            </>
+          ) : (
+            <Drop title="Member list" file={members} disabled={working} skipped={memberRows.skipped} limit={1500}>
+              <MemberRows rows={memberRows.valid.slice(0, 10)} />
+            </Drop>
+          )}
+        </FileCard>
+        <FileCard title="Bank export" bank busy={transfers.reading} hint="One row per transfer with its date, amount received and any reference.">
+          <Drop title="Bank export" file={transfers} disabled={working} skipped={transferRows.skipped} limit={2500}>
+            {transferRows.valid.slice(0, 10).map((t, i) => (
+              <li key={i}>
+                <span>{t.reference || "(blank reference)"}<span className="block text-sm text-soft">{[t.date || "No date", t.sender].filter(Boolean).join(" · ")}</span></span>
+                <span className="num">{money(t.amount)}</span>
+              </li>
+            ))}
+          </Drop>
+        </FileCard>
       </div>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-rule pt-5">
         <label className="w-full max-w-sm text-sm font-medium">
@@ -180,8 +247,8 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
         </div>
       </div>
       <p className="mt-3 text-sm text-soft" role="status">
-        {working ? "Matching the uploaded rows…" : ready
-          ? `Check the previews before saving ${plural(memberRows.valid.length, "member")} and ${plural(transferRows.valid.length, "transfer")}.`
+        {working ? "Matching the transfers…" : ready
+          ? `Check the previews before saving ${plural(memberCount, "member")} and ${plural(transferRows.valid.length, "transfer")}.`
           : "Files stay in your browser until you create the batch."}
       </p>
       {error && <p role="alert" className="mt-3 text-sm text-brick">{error}</p>}
@@ -189,20 +256,13 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
   );
 }
 
-function Drop({ title, hint, file, disabled, skipped, limit, children }: {
-  title: string; hint: string; file: ReturnType<typeof useCsv>; disabled: boolean; skipped: number[]; limit: number; children: ReactNode;
+function FileCard({ title, hint, bank = false, busy, children }: {
+  title: string; hint: string; bank?: boolean; busy: boolean; children: ReactNode;
 }) {
-  const [dragging, setDragging] = useState(false);
-  const { table, map, missing, error } = file;
-  const bank = file.fields === TRANSFER_FIELDS;
-  const locked = disabled || file.reading;
-  const usable = (table?.rows.length ?? 0) - skipped.length;
-  const reason = bank ? "Only payments above zero are included." : "Each member needs a name and an amount due above zero.";
-
   return (
-    <section className="surface files-sheet" aria-busy={file.reading}>
+    <section className="surface files-sheet @container/file" aria-busy={busy}>
       <header className="mb-4 flex items-start gap-4">
-        <svg className={`w-12 shrink-0 ${bank ? "text-cobalt" : "text-night"}`} viewBox="0 0 48 58" fill="currentColor" aria-hidden="true">
+        <svg className={`w-12 shrink-0 @max-[14rem]/file:hidden ${bank ? "text-cobalt" : "text-night"}`} viewBox="0 0 48 58" fill="currentColor" aria-hidden="true">
           <path d="M3 1h29l13 13v43H3z" />
           <path d="M32 1v13h13" fill="var(--color-ice)" />
           {[8, 19, 30, 41, 52].map((cy) => <circle key={cy} cx="7" cy={cy} r="1.5" fill="white" />)}
@@ -214,6 +274,42 @@ function Drop({ title, hint, file, disabled, skipped, limit, children }: {
           <p className="mt-1 text-sm text-soft">{hint}</p>
         </div>
       </header>
+      {children}
+    </section>
+  );
+}
+
+function MemberRows({ rows }: { rows: NonNullable<FunctionReturnType<typeof api.batches.memberList>>["preview"] }) {
+  return rows.map((m, i) => (
+    <li key={i}>
+      <span>{m.name}<span className="block text-sm text-soft">{[m.code, m.household].filter(Boolean).join(" · ")}</span></span>
+      <span className="num">{money(m.due)}</span>
+    </li>
+  ));
+}
+
+function Preview({ count, bank, children }: { count: number; bank?: boolean; children: ReactNode }) {
+  return (
+    <details className="files-preview mt-1" open>
+      <summary>Preview {count > 10 ? "the first 10 rows" : plural(count, "row")}</summary>
+      {bank && <p className="mb-1 text-xs text-soft">Dates are read day first unless the file shows month first.</p>}
+      <ul>{children}</ul>
+    </details>
+  );
+}
+
+function Drop({ title, file, disabled, skipped, limit, children }: {
+  title: string; file: ReturnType<typeof useCsv>; disabled: boolean; skipped: number[]; limit: number; children: ReactNode;
+}) {
+  const [dragging, setDragging] = useState(false);
+  const { table, map, missing, error } = file;
+  const bank = file.fields === TRANSFER_FIELDS;
+  const locked = disabled || file.reading;
+  const usable = (table?.rows.length ?? 0) - skipped.length;
+  const reason = bank ? "Only payments above zero are included." : "Each member needs a name and an amount due above zero.";
+
+  return (
+    <>
       <label
         className={`files-drop${table ? " has-table" : ""}${dragging ? " dragging" : ""}`}
         onDragOver={(e) => { e.preventDefault(); if (!locked) setDragging(true); }}
@@ -264,15 +360,9 @@ function Drop({ title, hint, file, disabled, skipped, limit, children }: {
               </>
             )}
           </div>
-          {!missing.length && usable > 0 && (
-            <details className="files-preview mt-1" open>
-              <summary>Preview {usable > 10 ? "the first 10 rows" : plural(usable, "row")}</summary>
-              {bank && <p className="mb-1 text-xs text-soft">Dates are read day first unless the file shows month first.</p>}
-              <ul>{children}</ul>
-            </details>
-          )}
+          {!missing.length && usable > 0 && <Preview count={usable} bank={bank}>{children}</Preview>}
         </>
       )}
-    </section>
+    </>
   );
 }
