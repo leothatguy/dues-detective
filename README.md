@@ -77,9 +77,13 @@ Needs Node 22.12 or newer (built and tested on Node 26).
 
 ```bash
 npm install
-npx convex dev        # starts a local backend; no account needed
+npx convex dev        # sync backend functions and watch for changes
 npm run dev           # in a second terminal
 ```
+
+Keep both terminals running. If you update the app while only Vite is
+running, new buttons can call functions missing from the development
+backend. Run `npx convex dev --once` to sync it once, then retry.
 
 Sign-in is off until `VITE_WORKOS_CLIENT_ID` is set, so only the demo is
 available. The Convex side needs `WORKOS_CLIENT_ID` to exist; for a local run
@@ -139,6 +143,8 @@ npm test
 - `tests/demo.test.ts` pins the demo story.
 - `tests/sheets.test.ts` uses an in-memory Convex backend and simulated
   Composio responses to check access, duplicate requests, recovery and report tabs.
+- `tests/sheetSetup.test.ts` checks which failures should prompt a treasurer
+  to look for a file in Drive before trying again.
 - `tests/restore.test.ts` checks which pages can restore a session and how
   the app handles an interrupted sign-in.
 - `tests/account.test.ts` checks initials and the header label for accounts

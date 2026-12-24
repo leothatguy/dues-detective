@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-24T12:19:17Z
+- **Last updated:** 2026-12-24T15:04:34Z
 
 ## Partner evidence
 
@@ -216,7 +216,7 @@ All 37 tests passed, including the solver comparisons. Checked sign-in,
 retries and quick returns in Chromium at phone and desktop widths with
 simulated service delays. The live site still runs the previous release.
 
-### 2026-12-24 - 2ef9250
+### 2026-12-24 - 87bc850
 Added a white workspace header that stays in view while scrolling. The
 account menu gives treasurers access to their groups, the demo and sign-out.
 On phones, the group name sits above the new batch title. A recessed D now
@@ -231,7 +231,7 @@ After connecting Google, a treasurer can create a spreadsheet named for the
 group through Composio or link an existing file. Convex saves the choice
 and prevents two tabs from creating a file at the same time.
 
-All 49 tests passed, including the solver comparisons. Checked keyboard
+All 52 tests passed, including the solver comparisons. Checked keyboard
 navigation, long names, enlarged text and switching between groups and
 batches in Chromium with fictional accounts. Also checked group creation,
 cancellation and retries at 14 viewport and text size combinations.
@@ -241,4 +241,10 @@ scrolling in both directions, keyboard focus and mobile details offline.
 Verified the create tool's input and output fields against the pinned
 Composio version. Tested creation and two reports in the same spreadsheet
 with simulated responses and ran 110 offline layout checks for setup.
-No live Drive file was created and neither site was deployed this session.
+
+Two requests from the local app stopped at Convex because the development
+backend lacked `sheets:create`. Synced that backend and verified the action
+in the function list. The app now distinguishes a missing action from a
+lost reply. Replayed the error offline on desktop and mobile. No Drive
+file was created in these checks. Production and both hosted frontends
+were unchanged.
