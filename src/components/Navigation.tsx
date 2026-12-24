@@ -20,7 +20,7 @@ export function Navigation({ opening = false }: { opening?: boolean }) {
               <Button kind="ghost" size="sm" aria-current={path === "/groups" ? "page" : undefined} onClick={() => go("/groups")}>My groups</Button>
               <Button size="sm" onClick={session.signOut}>Sign out</Button>
             </>
-          ) : <Button kind={opening ? "quiet" : "primary"} size="sm" onClick={session.signIn}>Sign in</Button>
+          ) : path !== "/groups" && <Button kind={opening ? "quiet" : "primary"} size="sm" onClick={session.signIn}>Sign in</Button>
         )}
       </div>
     </nav>

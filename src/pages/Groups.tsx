@@ -1,34 +1,53 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
+import folder from "../assets/group-folder.webp";
 import { Button, Chip } from "../components/ui";
 import { plural } from "../lib/format";
 import { go } from "../lib/router";
 import { useSession } from "../lib/useSession";
 import "./Files.css";
+import "./Groups.css";
+
+type Org = NonNullable<ReturnType<typeof useQuery<typeof api.orgs.mine>>>[number];
 
 export function Groups() {
   const session = useSession();
   const orgs = useQuery(api.orgs.mine, session.signedIn ? {} : "skip");
 
-  if (!session.enabled) {
-    return <Welcome title="Sign-in is unavailable" body="This build supports the fictional demo. Your own files require a signed-in account." />;
-  }
   if (session.loading || (session.signedIn && orgs === undefined)) {
-    return <Welcome loading title={session.loading ? "Checking your sign-in…" : "Loading your groups…"} />;
-  }
-  if (!session.signedIn || !orgs) {
     return (
-      <Welcome title="Sign in to use your own files" body="Match your member list to a bank export. Only you can open the batches you create.">
-        <Button kind="primary" onClick={session.signIn}>Sign in</Button>
-      </Welcome>
+      <GroupSpread>
+        <div className="grid justify-items-center gap-6 text-center" role="status">
+          <h1>{session.loading ? "Checking your sign-in…" : "Loading your groups…"}</h1>
+          <div className="group-spinner" aria-hidden="true" />
+        </div>
+      </GroupSpread>
+    );
+  }
+  if (!session.enabled || !session.signedIn || !orgs) {
+    return (
+      <GroupSpread>
+        <h1>{session.enabled ? "Sign in to your workspace" : "Sign-in is unavailable"}</h1>
+        <p className="group-intro">
+          {session.enabled ? "Match bank transfers to members and pick up where you left off."
+            : "You can still try a batch with a fictional club’s member list and bank transfers."}
+        </p>
+        <div className="group-actions">
+          {session.enabled && <Button kind="primary" onClick={session.signIn}>Sign in <Arrow /></Button>}
+          <Button kind={session.enabled ? "quiet" : "primary"} onClick={() => go("/demo")}>Try the demo batch</Button>
+        </div>
+        {session.enabled && <PrivateNote />}
+      </GroupSpread>
     );
   }
   if (!orgs.length) {
     return (
-      <Welcome title="Your groups" body="Start with the name of your club, cooperative or association. You can add your first batch of dues next.">
+      <GroupSpread>
+        <h1>Your groups</h1>
+        <p className="group-intro mb-6">Start with the name of your club, cooperative or association.</p>
         <CreateGroup />
-      </Welcome>
+      </GroupSpread>
     );
   }
 
@@ -51,57 +70,38 @@ export function Groups() {
   );
 }
 
-function Welcome({ title, body, loading, children }: { title: string; body?: string; loading?: boolean; children?: ReactNode }) {
+function Arrow() {
   return (
-    <div className="workspace-frame">
-      <div className="grid items-center gap-6 py-4 md:grid-cols-2 md:gap-12 md:py-12">
-        <div className="min-w-0" aria-live="polite">
-          <h1 className="page-title">{title}</h1>
-          {body && <p className="mt-4 max-w-md text-lg text-soft">{body}</p>}
-          {!loading && (
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              {children}
-              <Button kind={children ? "ghost" : "primary"} onClick={() => go("/demo")}>Try the demo batch</Button>
-            </div>
-          )}
-        </div>
-        <FilePair />
-      </div>
-    </div>
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
-/** The two perforated sheets a treasurer brings to a batch. */
-function FilePair() {
+function PrivateNote() {
   return (
-    <svg className="mx-auto w-full max-w-[32rem]" viewBox="0 0 500 392" aria-hidden="true">
-      {["MEMBER LIST", "BANK EXPORT"].map((label, i) => (
-        <g key={label} transform={i ? "translate(246 50) rotate(10 105 150)" : "translate(50 45) rotate(-11 105 150)"}
-          fill={i ? "white" : "var(--color-night)"}>
-          <path d="M3 10h173l36 36v264H3z" fill="#0c1228" opacity=".09" />
-          <path d="M0 0h174l36 36v264H0z" fill={i ? "var(--color-cobalt)" : "white"} />
-          <path d="M174 0v36h36z" fill="var(--color-ice)" />
-          <path d="M174 36l36 25V36z" fill="var(--color-night)" opacity=".13" />
-          {Array.from({ length: 16 }, (_, j) => (
-            <circle key={j} cx="12" cy={15 + j * 18} r="3.8" fill="var(--color-mist)" />
-          ))}
-          <path d="M24 0v300M24 75h186M24 249h186" stroke="currentColor" className={i ? "text-ice" : "text-rule-strong"} />
-          <text x="36" y="53" fontSize="17" fontWeight="500" fontFamily="var(--font-mono)">{label}</text>
-          {Array.from({ length: 6 }, (_, j) => (
-            <g key={j} transform={`translate(37 ${90 + 27 * j})`}>
-              <rect width={i ? 33 : 57 + (j % 3) * 10} height="6" rx="1" opacity=".7" />
-              {i && <rect x="44" width={30 + (j % 3) * 8} height="6" rx="1" opacity=".4" />}
-              <rect x={j % 2 ? 127 : 118} width={j % 2 ? 30 : 39} height="6" rx="1" />
-              <path d="M0 16h157" stroke={i ? "white" : "#0c1228"} opacity=".17" />
-            </g>
-          ))}
-          {Array.from({ length: 25 }, (_, j) => (
-            <rect key={j} x={38 + j * 3} y="263" width={j % 3 === 0 ? 2 : 1} height="22" />
-          ))}
-          <path d="M164 260h12l6 6h-12v12l-6 6zm0 24h15c17 0 17-24 0-24l6 6c5 4 3 12-6 12h-9zm9-16h6a3.8 3.8 0 1 1 0 8h-6z" />
-        </g>
-      ))}
-    </svg>
+    <p className="group-private">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+        <rect x="2.75" y="7" width="10.5" height="7.5" rx="1.75" />
+        <path d="M5 7V4.5a3 3 0 0 1 6 0V7M8 10v1.75" />
+      </svg>
+      Your groups are private to you.
+    </p>
+  );
+}
+
+function GroupSpread({ children }: { children: ReactNode }) {
+  return (
+    <div className="group-stage">
+      <div className="group-spread">
+        <div className="group-art" aria-hidden="true">
+          <div className="group-folder">
+            <img src={folder} width="840" height="740" alt="" />
+          </div>
+        </div>
+        <div className="group-panel">{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -143,8 +143,6 @@ function CreateGroup() {
     </form>
   );
 }
-
-type Org = NonNullable<ReturnType<typeof useQuery<typeof api.orgs.mine>>>[number];
 
 function Group({ org }: { org: Org }) {
   return (
