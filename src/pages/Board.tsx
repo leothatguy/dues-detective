@@ -12,6 +12,7 @@ import { LatestAnswer, Question } from "../components/board/Question";
 import { Report } from "../components/board/Report";
 import { choiceKey, reviewOptions } from "../components/board/review";
 import { Side } from "../components/board/Side";
+import { pinBatchDetails } from "../components/board/pinBatchDetails";
 import { Transfers } from "../components/board/Transfers";
 import { Button, Mark } from "../components/ui";
 import { demoToken } from "../lib/demo";
@@ -192,7 +193,7 @@ export function BoardPage({ batchId, token, onRestart, data }: {
             {tab === "report" && <Report />}
             {tab === "activity" && <Activity />}
           </div>
-          <div id="batch-details" className={details ? "is-open" : ""}>
+          <div ref={pinBatchDetails} id="batch-details" className={details ? "is-open" : ""}>
             <Summary />
             <Side />
           </div>

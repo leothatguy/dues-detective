@@ -25,6 +25,9 @@
 #batch-panel { outline: none; }
 #batch-panel[data-view=review], #batch-details { padding-top: 1.65rem; }
 #batch-details { display: grid; align-content: start; gap: 1.5rem; }
+@media (width >= 64rem) {
+  #batch-details { position: sticky; align-self: start; top: var(--nav-height); }
+}
 .batch-stats { padding: 0 0 1.5rem; border-bottom: 1px solid var(--color-rule); }
 .batch-stats h2, .batch-stats h3 { letter-spacing: -.03em; font-size: 1.1rem; }
 .summary-toggle { display: none; }
