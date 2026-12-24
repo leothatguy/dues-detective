@@ -2,15 +2,17 @@ import { useMemo, useRef, useState } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { money, plural } from "../../lib/format";
 import { Button, ButtonRow } from "../ui";
+import { ConfirmationNote } from "./ConfirmationNote";
 import { MatchOutcome } from "./MatchReview";
 import { useBoard, type TransferRow } from "./context";
 import "./Registers.css";
 
 /** A manual match can include several members, even across different searches. */
-export function MemberPicker({ onPick, onCancel, transfer }: { onPick: (ids: Id<"members">[]) => void; onCancel: () => void; transfer: TransferRow }) {
+export function MemberPicker({ onPick, onCancel, transfer }: { onPick: (ids: Id<"members">[], note?: string) => void; onCancel: () => void; transfer: TransferRow }) {
   const { amount } = transfer;
   const { data, member, busy } = useBoard();
   const [text, setText] = useState("");
+  const [note, setNote] = useState<string>();
   const [chosen, setChosen] = useState<Id<"members">[]>([]);
   const search = useRef<HTMLInputElement>(null);
   const found = useMemo(() => {
@@ -18,7 +20,10 @@ export function MemberPicker({ onPick, onCancel, transfer }: { onPick: (ids: Id<
     return data.members.filter((m) => !needle || `${m.name} ${m.code} ${m.household}`.toLowerCase().includes(needle));
   }, [data.members, text]);
   const total = chosen.reduce((sum, id) => sum + (member.get(id)?.due ?? 0), 0);
-  const toggle = (id: Id<"members">) => setChosen((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  const toggle = (id: Id<"members">) => {
+    setNote(undefined);
+    setChosen((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  };
 
   return (
     <fieldset disabled={busy} className="records-picker mt-4 min-w-0 rounded-xl border border-rule-strong bg-sheet p-3 text-sm text-ink [overflow-wrap:anywhere] sm:p-4">
@@ -71,8 +76,9 @@ export function MemberPicker({ onPick, onCancel, transfer }: { onPick: (ids: Id<
           </div>
         )}
       </div>
-      <ButtonRow>
-        <Button kind="primary" size="sm" disabled={!chosen.length || busy} onClick={() => onPick(chosen)}>{busy ? "Saving…" : "Confirm match"}</Button>
+      {!!chosen.length && <ConfirmationNote value={note} onChange={setNote} />}
+      <ButtonRow className="mt-2">
+        <Button kind="primary" size="sm" disabled={!chosen.length || busy} onClick={() => onPick(chosen, note)}>{busy ? "Saving…" : "Confirm match"}</Button>
         <Button kind="ghost" size="sm" onClick={onCancel}>Cancel</Button>
       </ButtonRow>
     </fieldset>
