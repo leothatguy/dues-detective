@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, ButtonRow } from "../ui";
+import { payerQuestion } from "../../lib/payerQuestion";
+import { ConfirmationNote } from "./ConfirmationNote";
+import { MessageDraft } from "./MessageDraft";
 import { useBoard, who, type TransferRow } from "./context";
 import { DuesBreakdown, MatchOutcome } from "./MatchReview";
 import { MemberPicker } from "./MemberPicker";
@@ -8,7 +11,7 @@ import { choiceKey, notDues, placedChoice, type Match } from "./review";
 type Props = {
   transfer: TransferRow;
   options: Match[];
-  onConfirm: (ids: Match["memberIds"]) => Promise<void>;
+  onConfirm: (ids: Match["memberIds"], note?: string) => Promise<void>;
   compare?: () => void;
   ruleOut?: (choice: Match) => ReactNode;
   showNotDues?: boolean;
@@ -19,6 +22,8 @@ type Props = {
 export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, showNotDues = true, more }: Props) {
   const ctx = useBoard();
   const { busy, data: { batch, run } } = ctx;
+  const [asking, setAsking] = useState(false);
+  const [notes, setNotes] = useState<Record<string, string | undefined>>({});
   const [saving, setSaving] = useState(false);
   const [selection, setSelection] = useState<string>();
   const [mode, setMode] = useState<"choose" | "preview" | "manual" | "exclude">("choose");
@@ -28,6 +33,7 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
   const initial = placedChoice(transfer.mark, disputed);
   const key = selection ?? (initial && choiceKey(initial));
   const selected = options.find((option) => choiceKey(option) === key);
+  const noteKey = mode === "exclude" ? "exclude" : key;
   const preview = mode === "exclude" ? notDues : mode === "preview" ? selected : undefined;
 
   useEffect(() => {
@@ -35,16 +41,21 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
     if (mode === "preview" || mode === "exclude") actions.current?.scrollIntoView({ block: "nearest" });
   }, [mode]);
 
-  const confirm = async (ids: Match["memberIds"]) => {
+  const closeDraft = () => {
+    setAsking(false);
+    actions.current?.querySelector<HTMLButtonElement>(".ask-payer")?.focus();
+  };
+  const confirm = async (ids: Match["memberIds"], note?: string) => {
     setSaving(true);
     try {
-      await onConfirm(ids);
+      await onConfirm(ids, note?.trim() || undefined);
     } finally {
       setSaving(false);
     }
   };
   const cancel = () => {
     const trigger = mode === "manual" ? ".pick-members" : ".exclude-payment";
+    if (mode === "exclude") setNotes((drafts) => ({ ...drafts, exclude: undefined }));
     setMode("choose");
     requestAnimationFrame(() => actions.current?.querySelector<HTMLButtonElement>(trigger)?.focus());
   };
@@ -82,7 +93,7 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
           <MemberPicker transfer={transfer} onCancel={cancel} onPick={confirm} />
         ) : mode === "exclude" ? (
           <ButtonRow>
-            <Button size="sm" kind="primary" disabled={busy} onClick={() => void confirm([])}>
+            <Button size="sm" kind="primary" disabled={busy} onClick={() => void confirm([], notes.exclude)}>
               {saving ? "Saving…" : "Confirm not dues"}
             </Button>
             <Button size="sm" kind="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
@@ -93,7 +104,7 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
               <>
                 <Button kind="primary" size="sm" disabled={busy || !selected}
                   aria-label={selected && !saving ? `Confirm match for ${who(ctx, selected.memberIds, selected.part)}` : undefined}
-                  onClick={() => selected && void confirm(selected.memberIds)}>
+                  onClick={() => selected && key && void confirm(selected.memberIds, notes[key])}>
                   {saving ? "Saving…" : "Confirm"}
                 </Button>
                 <Button size="sm" disabled={busy || !selected} aria-expanded={!!preview} aria-controls={preview ? previewId : undefined}
@@ -111,6 +122,20 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
             {compare && <Button kind="ghost" size="sm" className="ml-auto text-action" onClick={compare}>Compare ledgers →</Button>}
           </ButtonRow>
         )}
+        <div className="mt-2 flex flex-wrap items-center gap-x-1 border-t border-dashed border-rule pt-1">
+          <Button size="sm" kind="ghost" className="ask-payer text-action" disabled={busy}
+            aria-expanded={asking} onClick={() => setAsking(!asking)}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 7.5A6 6 0 0 1 5.7 13L2 14l1-3A6 6 0 1 1 14 7.5ZM5.5 6.5h5m-5 2.5H9" />
+            </svg>
+            Ask the payer
+          </Button>
+          {mode !== "manual" && noteKey && (
+            <ConfirmationNote key={noteKey} value={notes[noteKey]}
+              onChange={(note) => setNotes((drafts) => ({ ...drafts, [noteKey]: note }))} />
+          )}
+        </div>
+        {asking && <MessageDraft title="Ask the payer" message={payerQuestion(ctx.data.orgName, batch.period, transfer)} onClose={closeDraft} />}
         {preview && (
           <section id={previewId} className="match-preview text-sm" aria-live="polite">
             <h3 className="kicker mb-2">If you confirm</h3>

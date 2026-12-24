@@ -155,7 +155,7 @@ function Detail({ t, restoreFocus }: { t: TransferRow; restoreFocus: (trigger: E
       {!decided && (
         <MatchChooser transfer={t} options={options.filter((o) => o.memberIds.length)}
           showNotDues={mark.label !== "notDues" || options.some((o) => !o.memberIds.length)}
-          onConfirm={(memberIds) => save("confirm", () => ctx.answer(t._id, memberIds.length ? "confirm" : "notDues", memberIds))}
+          onConfirm={(memberIds, note) => save("confirm", () => ctx.answer(t._id, memberIds.length ? "confirm" : "notDues", memberIds, note))}
           ruleOut={(o) => o.memberIds.length === 1 && options.length > 1 && (
             <Button size="sm" kind="ghost" disabled={ctx.busy} aria-label={`Rule out ${who(ctx, o.memberIds, o.part)}`}
               onClick={() => void save(choiceKey(o), () => ctx.answer(t._id, "ruleOut", o.memberIds))}>

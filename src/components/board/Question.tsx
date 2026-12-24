@@ -43,7 +43,7 @@ export function Question({ options, compare }: { options: Choice[]; compare: () 
         <h2 id="next-question">Whose dues does this cover?</h2>
         <p className="question-hint">{matchReason(t.mark?.evidence, options, exact, t.amount)}</p>
         <MatchChooser transfer={t} options={options} compare={canCompare ? compare : undefined}
-          onConfirm={(memberIds) => ctx.answer(t._id, memberIds.length ? "confirm" : "notDues", memberIds)}
+          onConfirm={(memberIds, note) => ctx.answer(t._id, memberIds.length ? "confirm" : "notDues", memberIds, note)}
           more={options.length >= 24 && <p className="mt-2 text-sm text-soft">Showing up to 24 matches. Use Someone else to search the full list.</p>} />
       </div>
     </section>
