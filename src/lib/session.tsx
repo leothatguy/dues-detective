@@ -65,7 +65,8 @@ function WithSession({ children }: { children: ReactNode }) {
     canResume: resume && !user,
     confirming: !!user && !isLoading && convexAuth.isLoading,
     signedIn,
-    name,
+    name: signedIn ? name : "",
+    email: signedIn ? user.email : "",
     signIn: () => void auth.signIn(isWorkspace(path) ? { state: { back: path } } : undefined),
     signOut: () => {
       rememberSignIn(false);

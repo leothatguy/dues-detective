@@ -7,12 +7,13 @@ export type Session = {
   confirming: boolean; // WorkOS is ready, Convex is verifying the account
   signedIn: boolean;
   name: string;
+  email: string;
   signIn: () => void;
   signOut: () => void;
 };
 const off: Session = {
   enabled: false, loading: false, canResume: false, confirming: false, signedIn: false,
-  name: "", signIn: () => undefined, signOut: () => undefined,
+  name: "", email: "", signIn: () => undefined, signOut: () => undefined,
 };
 export const SessionContext = createContext<Session>(off);
 export const useSession = () => useContext(SessionContext);
