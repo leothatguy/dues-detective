@@ -75,7 +75,7 @@ export function Question({ options, compare }: { options: Choice[]; compare: () 
         </div>
         {options.length >= 24 && <p className="mt-2 text-sm text-soft">Showing up to 24 matches. Use Someone else to search the full list.</p>}
         {selection === "manual" ? (
-          <MemberPicker onCancel={() => setSelection(null)} onPick={confirm} amount={t.amount} />
+          <MemberPicker onCancel={() => setSelection(null)} onPick={confirm} transfer={t} />
         ) : (
           <>
             {selected && (

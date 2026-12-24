@@ -70,6 +70,9 @@
 .records-chevron { align-self: center; color: var(--color-action); }
 .records-transfer[aria-expanded="true"] .records-chevron { transform: rotate(180deg); }
 .records-detail { padding: 1rem; border-left: 2px solid var(--color-cobalt); background: var(--color-sheet); }
+.transfer-match { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; }
+.transfer-match .dues-breakdown { flex: 1 1 17rem; max-width: 24rem; }
+.transfer-match .choice-name { font-size: .9375rem; }
 .records-picker { container: picker / inline-size; }
 .records-choice {
   display: grid;

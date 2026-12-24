@@ -1,10 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { money, plural, shortDate } from "../../lib/format";
 import { TRANSFER } from "../../lib/labels";
 import { Button, ButtonRow } from "../ui";
 import { Pills } from "./Controls";
 import { openOptions, type TransferRow, useBoard, who } from "./context";
+import { DuesBreakdown, MatchPreview } from "./MatchReview";
+import { choiceKey, notDues, type Match } from "./review";
 import { MemberPicker } from "./MemberPicker";
 import "./Registers.css";
 
@@ -90,7 +92,7 @@ export function Transfers({ initialFilter = "all" }: { initialFilter?: Filter })
                     <path d="m4 7 5 5 5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </button>
-                {expanded && <div id={detailId}><Detail key={ctx.data.batch.version} t={t} restoreFocus={restoreFocus} /></div>}
+                {expanded && <div id={detailId}><Detail key={[ctx.data.batch.version, ...openOptions(t).map(choiceKey)].join("|")} t={t} restoreFocus={restoreFocus} /></div>}
               </li>
             );
           })}
@@ -115,9 +117,9 @@ function forWhom(ctx: ReturnType<typeof useBoard>, t: TransferRow) {
 
 function Detail({ t, restoreFocus }: { t: TransferRow; restoreFocus: (trigger: Element | null) => void }) {
   const ctx = useBoard();
-  const [picking, setPicking] = useState(false);
+  const [review, setReview] = useState<string | null>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState("");
-  const pickerButton = useId();
   const mark = t.mark;
   if (!mark) return <p className="p-4 text-sm text-soft">Waiting for the transfer check.</p>;
   const mine = ctx.data.answers.filter((a) => a.transferId === t._id && a.undoneAt === undefined);
@@ -136,8 +138,22 @@ function Detail({ t, restoreFocus }: { t: TransferRow; restoreFocus: (trigger: E
     }
   };
 
+  const preview = (key: string) => (event: MouseEvent<HTMLButtonElement>) => {
+    reviewButton.current = event.currentTarget;
+    setReview(review === key ? null : key);
+  };
+  const cancel = () => {
+    setReview(null);
+    reviewButton.current?.focus();
+  };
+  const renderPreview = (choice: Match) => (
+    <MatchPreview transfer={t} choice={choice} onCancel={cancel}
+      onConfirm={() => void save("confirm", () => ctx.answer(t._id, choice.memberIds.length ? "confirm" : "notDues", choice.memberIds))} />
+  );
+
   return (
     <div className="records-detail" aria-busy={!!pending}>
+      <p className="kicker mb-1">Bank export · {money(t.amount)} received</p>
       <p className="leading-relaxed">{mark.why}</p>
       {mine.map((a) => (
         <div key={a._id} className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -151,48 +167,58 @@ function Detail({ t, restoreFocus }: { t: TransferRow; restoreFocus: (trigger: E
         </div>
       ))}
       {!decided && mark.options.length > 0 && (
-        <ul className="mt-3 divide-y divide-rule border-y border-dashed border-rule-strong">
-          {mark.options.map((o, i) => {
-            const names = who(ctx, o.memberIds, o.part);
-            return (
-              <li key={o.memberIds.join() + o.part} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2">
-                <span className={`min-w-0 flex-1 basis-40 ${o.possible === false ? "text-soft line-through" : "font-medium"}`}>{names}</span>
-                {o.possible === false ? (
-                  <span className="text-xs text-soft">Ruled out by other transfers</span>
-                ) : (
-                  <>
-                    <Button size="sm" disabled={ctx.busy} aria-label={`Confirm ${names}`}
-                      onClick={() => void save(`confirm-${i}`, () => ctx.answer(t._id, o.memberIds.length ? "confirm" : "notDues", o.memberIds))}>
-                      {pending === `confirm-${i}` ? "Saving…" : "Confirm"}
-                    </Button>
-                    {o.memberIds.length === 1 && options.length > 1 && (
-                      <Button size="sm" kind="ghost" disabled={ctx.busy} aria-label={`Rule out ${names}`}
-                        onClick={() => void save(`rule-${i}`, () => ctx.answer(t._id, "ruleOut", o.memberIds))}>
-                        {pending === `rule-${i}` ? "Saving…" : "Rule out"}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </li>
-            );
-          })}
-          {mark.optionCount > mark.options.length && (
-            <li className="py-2 text-sm text-soft">{plural(mark.optionCount - mark.options.length, "other candidate")} omitted. Use “Someone else” to find a member.</li>
-          )}
-        </ul>
+        <>
+          <h3 className="mt-4 font-semibold">Dues from the member list</h3>
+          <p className="mt-0.5 text-soft">Check the receipt or ask the payer. Reviewing a match won’t save it.</p>
+          <ul className="mt-3 divide-y divide-rule border-y border-dashed border-rule-strong">
+            {mark.options.map((o, i) => {
+              const names = who(ctx, o.memberIds, o.part);
+              const key = choiceKey(o);
+              const action = o.memberIds.length ? "Review match" : "Review not dues";
+              if (o.possible === false) return (
+                <li key={key} className="flex flex-wrap items-center justify-between gap-2 py-2 text-soft">
+                  <span className="line-through">{names}</span>
+                  <span className="text-xs">Ruled out by other transfers</span>
+                </li>
+              );
+              return (
+                <li key={key} className="py-3">
+                  <div className="transfer-match">
+                    <DuesBreakdown choice={o} amount={t.amount} />
+                    <div className="flex flex-wrap gap-1">
+                      <Button size="sm" disabled={ctx.busy} aria-expanded={review === key}
+                        aria-label={o.memberIds.length ? `${action} for ${names}` : action}
+                        onClick={preview(key)}>{action}</Button>
+                      {o.memberIds.length === 1 && options.length > 1 && (
+                        <Button size="sm" kind="ghost" disabled={ctx.busy} aria-label={`Rule out ${names}`}
+                          onClick={() => void save(`rule-${i}`, () => ctx.answer(t._id, "ruleOut", o.memberIds))}>
+                          {pending === `rule-${i}` ? "Saving…" : "Rule out"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {review === key && renderPreview(o)}
+                </li>
+              );
+            })}
+            {mark.optionCount > mark.options.length && (
+              <li className="py-2 text-sm text-soft">{plural(mark.optionCount - mark.options.length, "other candidate")} omitted. Use “Someone else” to find a member.</li>
+            )}
+          </ul>
+        </>
       )}
       {!decided && (
         <ButtonRow className="mt-3">
-          <Button size="sm" id={pickerButton} aria-expanded={picking} disabled={ctx.busy} onClick={() => setPicking(!picking)}>Someone else…</Button>
+          <Button size="sm" aria-expanded={review === "manual"} disabled={ctx.busy}
+            onClick={preview("manual")}>Someone else…</Button>
           {mark.label !== "notDues" && !options.some((o) => !o.memberIds.length) && (
-            <Button size="sm" disabled={ctx.busy} onClick={() => void save("notDues", () => ctx.answer(t._id, "notDues", []))}>
-              {pending === "notDues" ? "Saving…" : "Mark as not dues"}
-            </Button>
+            <Button size="sm" aria-expanded={review === "exclude"} disabled={ctx.busy}
+              onClick={preview("exclude")}>It is not dues</Button>
           )}
         </ButtonRow>
       )}
-      {picking && <MemberPicker amount={t.amount}
-        onCancel={() => { setPicking(false); document.getElementById(pickerButton)?.focus(); }}
+      {review === "exclude" && renderPreview(notDues)}
+      {review === "manual" && <MemberPicker transfer={t} onCancel={cancel}
         onPick={(ids) => void save("pick", () => ctx.answer(t._id, "confirm", ids))} />}
     </div>
   );
