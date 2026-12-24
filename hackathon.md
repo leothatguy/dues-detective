@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-24T16:14:55Z
+- **Last updated:** 2026-12-24T18:11:01Z
 
 ## Partner evidence
 
@@ -216,7 +216,7 @@ All 37 tests passed, including the solver comparisons. Checked sign-in,
 retries and quick returns in Chromium at phone and desktop widths with
 simulated service delays. The live site still runs the previous release.
 
-### 2026-12-24 - 7950aa7
+### 2026-12-24 - d4a1e56
 Added a white workspace header that stays in view while scrolling. The
 account menu gives treasurers access to their groups, the demo and sign-out.
 On phones, the group name sits above the new batch title. A recessed D now
@@ -253,3 +253,14 @@ Group settings and saved reports now share the Google Sheets button.
 Checked the paired actions offline from 320 to 1440 pixels wide and
 verified CSV downloads with simulated reports. At double text size the
 controls can wrap to keep every label readable. No deployment changes.
+
+Review and Transfers now show the amount from the bank export beside
+the dues from the member list. Treasurers can preview a match before
+saving it. The preview lists individual status changes only when the
+selected match determines the outcome.
+
+Compared both Garcia previews with saved answers and undo in an
+in-memory Convex database. All 57 tests passed. Ran the demo offline
+at nine screen and text sizes and checked 87 transfer layouts, including
+manual matches, cancellation, a failed save and retry. No live batch
+was changed.
