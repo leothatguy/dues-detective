@@ -22,36 +22,37 @@
   position: relative;
   display: grid;
   place-items: center;
+  container-type: inline-size;
   isolation: isolate;
 }
-.group-art, .group-start .group-record-head {
-  background:
-    radial-gradient(#9eb6ff35 .85px, transparent 1px) center / 18px 18px,
-    radial-gradient(ellipse at 42% 48%, #294695 0, #142453 53%, #0c1228 96%);
-}
-.group-art::before, .group-art::after {
-  --cross: linear-gradient(#9eb6ffae 0 0);
+/* Press the D into the white sheet. Size the recess against the folder,
+   so a taller form or error message cannot stretch the curve. */
+.group-art::before {
   content: "";
   position: absolute;
-  inset-inline: 1.625rem;
-  height: 15px;
+  left: 9%;
+  width: 85%;
+  height: min(80%, 90cqw);
+  border-radius: 1.8cqw 60cqw 60cqw 1.8cqw;
   background:
-    var(--cross) left center / 15px 1px, var(--cross) left 7px center / 1px 15px,
-    var(--cross) right center / 15px 1px, var(--cross) right 7px center / 1px 15px;
-  background-repeat: no-repeat;
+    linear-gradient(129deg, #435b9816 19%, #f9fbff51 20%, #dde7ff2c 70%, #536baf10 72%),
+    linear-gradient(138deg, #adc0f0, #d4e1ff 40%, #eef2ff 75%);
+  box-shadow: inset .3cqw .5cqw .8cqw #233f7b32, inset 1cqw 2cqw 3cqw #324a891a;
   z-index: -1;
 }
-.group-art::before { top: 1.625rem; }
-.group-art::after { bottom: 1.625rem; }
 .group-folder {
-  width: 95%;
+  width: 96%;
   position: relative;
   container-type: inline-size;
-  transform: translateY(2%);
+  transform: translate(1%, .7%);
   transition: transform .35s ease-out;
 }
-.group-spread:has(input:focus) .group-folder { transform: translateY(.5%) rotate(1.5deg); }
-.group-folder img { width: 100%; height: auto; }
+.group-spread:has(input:focus) .group-folder { transform: translateY(-.8%) rotate(1.3deg); }
+.group-folder img {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(.1cqw 3cqw 3.6cqw #12276440);
+}
 /* The front of the folder is tilted eight degrees around the image centre. */
 .group-label-plane { position: absolute; inset: 0; transform: rotate(-8deg); }
 .group-label {
@@ -117,10 +118,8 @@
 @media (width < 50rem) {
   .group-stage { padding: 1.25rem 1rem; }
   .group-spread { max-width: 32rem; grid-template-columns: minmax(0, 1fr); border-radius: 1.25rem; }
-  .group-art::before, .group-art::after { inset-inline: 1rem; }
-  .group-art::before { top: 1rem; }
-  .group-art::after { bottom: 1rem; }
-  .group-folder { width: min(87%, 34svh, 21rem); }
+  .group-art::before { left: auto; height: 86%; width: auto; aspect-ratio: 1.05; }
+  .group-folder { width: min(74%, 31svh, 19rem); margin-block: min(3cqw, 1.5svh, 1rem); }
   .group-panel { padding: clamp(1.25rem, 6vw, 2rem); min-height: 24.625rem; }
   .group-panel h1 { font-size: clamp(2.25rem, 9.75vw, 3rem); }
   .group-intro { margin-top: .875rem; font-size: 1rem; }
@@ -169,6 +168,9 @@ body:has(.group-dialog[open]) { overflow: hidden; }
 .group-record li a:hover { background: var(--color-mist); box-shadow: 0 0 0 .25rem var(--color-mist); }
 
 .group-start .group-record-head {
+  background:
+    radial-gradient(#9eb6ff35 .85px, transparent 1px) center / 18px 18px,
+    radial-gradient(ellipse at 42% 48%, #294695 0, #142453 53%, #0c1228 96%);
   display: flex;
   flex-direction: row-reverse;
   margin-inline: calc(-1 * var(--inset));
@@ -226,7 +228,7 @@ body:has(.group-dialog[open]) { overflow: hidden; }
 }
 @media (width < 50rem) and (height < 42rem) {
   .group-stage { padding-block: .75rem; }
-  .group-folder { width: min(75%, 26svh); }
+  .group-folder { width: min(71%, max(132px, 27svh)); }
   .group-panel { min-height: 21rem; padding-block: 1rem; }
   .group-panel h1 { font-size: 2rem; }
   .group-intro { font-size: .9375rem; margin-top: .625rem; }
