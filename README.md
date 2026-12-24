@@ -50,12 +50,26 @@ updates at once.
 | Convex **Rate Limiter** component | Limits on demo starts, answers, uploads, sandbox runs and sheet writes. | `convex/solve.ts` |
 | Convex **Static Hosting** component | Convex serves the built React app itself, so the whole product is one deployment. | `convex/convex.config.ts` |
 | **Daytona** | A fresh sandbox per run for Google OR-Tools CP-SAT, an independent exact solver. It re-proves every label and finds the valid ledger that differs most from Ledger A. It is sent member indexes only: no names, no amounts. | `convex/daytona.ts` |
-| **Composio** | Writes a frozen report into a new tab of a Google Sheet. Composio holds the Google sign-in. | `convex/sheets.ts` |
+| **Composio** | Creates a spreadsheet for a group or uses an existing one. Each report gets a new tab. Composio holds the Google sign-in. | `convex/sheets.ts` |
 | **WorkOS** | Sign-in for treasurers, and one organisation per group. | `convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx` |
 | **Sentry** | Errors and timings for the outside calls, and an alert if the two solvers ever disagree. | `convex/monitoring.ts`, `src/main.tsx` |
 
 Every partner is optional at run time. With no keys set, the demo still works:
 labels come from the built-in engine, the board says so, and reports download as CSV.
+
+## Save group reports to Google Sheets
+
+In **My groups**, choose **Connect Google** for your group. Finish signing in
+with Google, return to the group and choose **I have connected**.
+
+- **Create a sheet for me** creates a spreadsheet in your Google Drive with
+  the group's name and links it to the group.
+- **Use an existing sheet** lets you paste a link instead. Check who can
+  view the file before you save it.
+
+Each time you choose **Write report**, the app adds a numbered tab to the
+same spreadsheet. Use **Google Sheets settings** to open it or change the
+destination for future reports. Demo reports use a separate spreadsheet.
 
 ## Run it on your computer
 
@@ -95,7 +109,7 @@ Set on the Convex deployment with `npx convex env set NAME value`:
 | `WORKOS_CLIENT_ID` | Sign-in (required by `convex/auth.config.ts`) |
 | `WORKOS_API_KEY` | Creating a WorkOS organisation for each group |
 | `DAYTONA_API_KEY` | The CP-SAT cross-check |
-| `COMPOSIO_API_KEY` | Writing reports to Google Sheets |
+| `COMPOSIO_API_KEY` | Creating group spreadsheets and writing reports to Google Sheets |
 | `DEMO_SHEET_ID`, `DEMO_SHEET_USER` | The sheet demo reports are written to |
 | `SENTRY_DSN` | Error reports from Convex actions |
 
@@ -106,7 +120,7 @@ What each key has to be allowed to do:
 
 - **Daytona:** a key made in the Daytona dashboard with `write:sandboxes` and
   `delete:sandboxes`. Nothing else is used.
-- **Composio:** the code runs two Google Sheets tools, reads tools and
+- **Composio:** the code runs three Google Sheets tools, reads tools and
   toolkits, and reads and creates auth configs and connected accounts. The
   Google account for demo reports is connected once through a Composio link,
   for the Composio user named in `DEMO_SHEET_USER` (`dues-detective-demo` if
@@ -123,6 +137,8 @@ npm test
 - `tests/matching.test.ts` checks the engine against a brute-force definition
   of each label on 400 random batches, in both of its modes.
 - `tests/demo.test.ts` pins the demo story.
+- `tests/sheets.test.ts` uses an in-memory Convex backend and simulated
+  Composio responses to check access, duplicate requests, recovery and report tabs.
 - `tests/restore.test.ts` checks which pages can restore a session and how
   the app handles an interrupted sign-in.
 - `tests/account.test.ts` checks initials and the header label for accounts
