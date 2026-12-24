@@ -1,10 +1,11 @@
-.board-page { padding-top: clamp(1.25rem, 2.6vw, 2.1rem); }
+.board-page { container: board / inline-size; padding-top: clamp(1.25rem, 2.6vw, 2.1rem); }
 .board-heading { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: .45rem 1.25rem; }
 .batch-meta { display: flex; gap: .4rem 1rem; align-items: center; flex-wrap: wrap; color: var(--color-soft); font-size: .875rem; }
 .board-heading h1 { font-size: clamp(1.8rem, 3.3vw, 2.9rem); font-weight: 650; letter-spacing: -.05em; line-height: 1.08; }
 .board-actions { grid-area: 1 / 2 / 3; }
-.batch-tabs { margin-top: 1.4rem; display: flex; gap: clamp(.8rem, 2.6vw, 2.4rem); border-bottom: 1px solid var(--color-rule); }
+.batch-tabs { margin-top: 1.4rem; display: flex; flex-wrap: wrap; column-gap: clamp(.8rem, 2.6vw, 2.4rem); border-bottom: 1px solid var(--color-rule); }
 .batch-tabs button {
+  flex: none; white-space: nowrap;
   display: inline-flex; align-items: center; gap: .5rem; font-size: .9375rem; letter-spacing: -.025em; font-weight: 520;
   min-height: 46px; padding: .5rem .16rem .8rem; border-bottom: 3px solid transparent; margin-bottom: -1px;
   color: var(--color-soft);
@@ -13,6 +14,12 @@
 .batch-tabs button:hover { color: var(--color-action); }
 .batch-tabs .num { font-size: .75rem; line-height: 1.5; background: #e1e6f5; border-radius: 4px; padding: 0 .35rem; }
 .batch-tabs button[aria-selected=true] .num { background: var(--color-cobalt); color: white; }
+@container board (width < 45rem) {
+  .batch-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(33%, 5rem), 1fr)); gap: 0; margin-top: .9rem; }
+  .batch-tabs button { font-size: .875rem; justify-content: center; padding: .5rem 0; }
+  .batch-tabs button[aria-selected=true] { background: var(--color-tint); border-radius: .6rem .6rem 0 0; }
+  .batch-tabs .num { display: none; }
+}
 .board-layout { display: grid; grid-template-columns: minmax(0, 1fr) 18.75rem; gap: clamp(2rem, 4.25vw, 3.75rem); }
 #batch-panel, #batch-details { min-width: 0; }
 #batch-panel { outline: none; }
@@ -91,10 +98,7 @@
   .board-actions { grid-area: 1 / 2; }
   .batch-meta { gap: .2rem .65rem; font-size: .8125rem; }
   .batch-meta .kicker { font-size: .6875rem; }
-  .batch-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: .9rem; }
-  .batch-tabs button { font-size: .875rem; justify-content: center; padding: .5rem 0; }
-  .batch-tabs button[aria-selected=true] { background: var(--color-tint); border-radius: .6rem .6rem 0 0; }
-  .batch-tabs .num, .bank-stub svg { display: none; }
+  .bank-stub svg { display: none; }
   .bank-stub { padding: 1rem 1.2rem 1.25rem; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: .55rem; }
   .stub-caption { font-size: .6875rem; }
   .stub-total { padding-left: .8rem; max-width: 42vw; }
