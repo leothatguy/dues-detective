@@ -10,8 +10,8 @@
 import { ConvexError, v } from "convex/values";
 import { demoClub, demoMembers, demoTransfers } from "../shared/demoBatch";
 import type { Doc, Id } from "./_generated/dataModel";
-import { env, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
-import { openBatch, requireBatch, requireOrg } from "./orgs";
+import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { openBatch, readLedger, requireBatch, requireOrg } from "./orgs";
 import { MAX_ROWS, vAssumptions } from "./schema";
 import { limits, resolve } from "./solve";
 
@@ -25,27 +25,18 @@ export const board = query({
     const found = await openBatch(ctx, args.batchId, args.demoToken);
     if (!found) return null;
     const { batch } = found;
-    const [members, transfers, tLabels, mLabels, answers, runs, reports, org] = await Promise.all([
-      ctx.db.query("members").withIndex("by_roster", (q) => q.eq("rosterId", batch.rosterId)).take(MAX_ROWS),
-      ctx.db.query("transfers").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
-      ctx.db.query("transferLabels").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
-      ctx.db.query("memberLabels").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
+    const [ledger, answers, reports, org] = await Promise.all([
+      readLedger(ctx, batch),
       ctx.db.query("answers").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).order("desc").take(200),
-      ctx.db.query("solverRuns").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).order("desc").take(1),
       ctx.db.query("reports").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).order("desc").take(10),
       batch.orgId ? ctx.db.get("orgs", batch.orgId) : null,
     ]);
-    const tl = new Map(tLabels.map((l) => [l.transferId, l]));
-    const ml = new Map(mLabels.map((l) => [l.memberId, l]));
     return {
-      batch,
+      ...ledger,
       isDemo: !!batch.demoSessionId,
       orgName: org?.name ?? demoClub.name,
       canWriteSheet: batch.demoSessionId ? !!env.DEMO_SHEET_ID && !!env.COMPOSIO_API_KEY : !!org?.sheetId && !!org?.sheetConnected,
-      members: members.map((m) => ({ ...m, mark: ml.get(m._id) ?? null })),
-      transfers: transfers.map((t) => ({ ...t, mark: tl.get(t._id) ?? null })),
       answers,
-      run: runs[0] ?? null,
       reports: reports.map(({ rows, ...r }) => ({ ...r, rowCount: rows.length })),
     };
   },
@@ -93,19 +84,55 @@ export const startDemo = mutation({
 
 const clean = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
 
-/** A treasurer's own batch, from two CSV files parsed in the browser. */
+// Always load the original list inside the write transaction. A preview can
+// outlive the batch in another browser tab, and its rows are never trusted.
+async function previousList(ctx: QueryCtx, orgId: Id<"orgs">, batchId: Id<"batches">) {
+  const found = await openBatch(ctx, batchId, undefined);
+  if (!found || found.batch.orgId !== orgId) return null;
+  const roster = await ctx.db.get("rosters", found.batch.rosterId);
+  if (!roster || roster.orgId !== orgId || roster.demoSessionId || roster.source === "demo" ||
+      roster.memberCount < 1 || roster.memberCount > 1500) return null;
+  const rows = await ctx.db.query("members").withIndex("by_roster", (q) => q.eq("rosterId", roster._id)).take(1501);
+  if (rows.length !== roster.memberCount) return null;
+  return {
+    source: roster.source,
+    members: rows.map(({ code, name, household, due }) => ({ code, name, household, due })),
+  };
+}
+
+export const memberList = query({
+  args: { orgId: v.id("orgs"), batchId: v.id("batches") },
+  handler: async (ctx, { orgId, batchId }) => {
+    const list = await previousList(ctx, orgId, batchId);
+    if (!list) return null;
+    return {
+      count: list.members.length,
+      totalDue: list.members.reduce((sum, m) => sum + m.due, 0),
+      preview: list.members.slice(0, 10),
+    };
+  },
+});
+
+/** A fresh roster for every period keeps answers and deletion independent. */
 export const createFromUpload = mutation({
   args: {
     orgId: v.id("orgs"), name: v.string(), period: v.string(),
-    members: v.array(v.object({ code: v.string(), name: v.string(), household: v.string(), due: v.number() })),
+    members: v.optional(v.array(v.object({ code: v.string(), name: v.string(), household: v.string(), due: v.number() }))),
+    sourceBatchId: v.optional(v.id("batches")),
     transfers: v.array(v.object({ date: v.string(), amount: v.number(), sender: v.string(), reference: v.string() })),
   },
   handler: async (ctx, args) => {
     const org = await requireOrg(ctx, args.orgId);
     await limits.limit(ctx, "upload", { key: org.ownerSubject, throws: true });
-    if (!args.members.length || !args.transfers.length) throw new ConvexError("Both files need at least one row.");
-    if (args.members.length > 1500 || args.transfers.length > 2500) throw new ConvexError("That is more than one batch can hold: 1,500 members and 2,500 transfers.");
-    const members = args.members.map((m, i) => ({
+    if ((args.members === undefined) === (args.sourceBatchId === undefined)) {
+      throw new ConvexError("Choose one member list for this batch.");
+    }
+    const prior = args.sourceBatchId ? await previousList(ctx, org._id, args.sourceBatchId) : null;
+    const rows = args.members ?? prior?.members;
+    if (!rows) throw new ConvexError("This member list is unavailable. Choose another batch or upload a CSV.");
+    if (!rows.length || !args.transfers.length) throw new ConvexError("The member list and bank export each need at least one row.");
+    if (rows.length > 1500 || args.transfers.length > 2500) throw new ConvexError("That is more than one batch can hold: 1,500 members and 2,500 transfers.");
+    const members = prior?.members ?? rows.map((m, i) => ({
       code: clean(m.code, 24) || "M" + String(i + 1).padStart(3, "0"), name: clean(m.name, 80),
       household: clean(m.household, 60), due: Math.round(m.due),
     })).filter((m) => m.name && m.due > 0);
@@ -113,7 +140,7 @@ export const createFromUpload = mutation({
       date: clean(t.date, 10), amount: Math.round(t.amount), sender: clean(t.sender, 80), reference: clean(t.reference, 140),
     })).filter((t) => t.amount > 0);
     if (!members.length || !transfers.length) throw new ConvexError("No usable rows: check the amount columns.");
-    return createBatch(ctx, { orgId: org._id }, { name: clean(args.name, 80) || org.name, period: clean(args.period, 40), source: "csv" }, members, transfers);
+    return createBatch(ctx, { orgId: org._id }, { name: clean(args.name, 80) || org.name, period: clean(args.period, 40), source: prior?.source ?? "csv" }, members, transfers);
   },
 });
 
