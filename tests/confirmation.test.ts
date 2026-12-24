@@ -1,9 +1,13 @@
 import rateLimiter from "@convex-dev/rate-limiter/test";
 import workflow from "@convex-dev/workflow/test";
 import { convexTest } from "convex-test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
+import { Activity } from "../src/components/board/Activity";
+import { Board, type BoardData } from "../src/components/board/context";
 import { matchImpact, matchReason } from "../src/components/board/review";
 
 const modules = import.meta.glob("../convex/**/*.ts");
@@ -20,6 +24,16 @@ async function demo() {
   const question = data.batch.question!;
   const transfer = data.transfers.find((row) => row._id === question.transferId)!;
   return { t, args, read, data, question, transfer };
+}
+
+function activity(data: BoardData) {
+  const value = {
+    data, busy: false,
+    member: new Map(data.members.map((m) => [m._id, m])),
+    transfer: new Map(data.transfers.map((t) => [t._id, t])),
+    answer: vi.fn(), undo: vi.fn(), withWrite: vi.fn(),
+  };
+  return renderToStaticMarkup(createElement(Board.Provider, { value }, createElement(Activity)));
 }
 
 describe("previewing a dues match", () => {
@@ -48,6 +62,42 @@ describe("previewing a dues match", () => {
       .map((m) => ({ id: m._id, name: m.name, status: m.mark?.label })));
     await t.mutation(api.answers.undo, { demoToken: args.demoToken, answerId: saved.answers[0]._id });
     expect((await read()).members.map((m) => m.mark?.label)).toEqual(data.members.map((m) => m.mark?.label));
+  });
+
+  it.each(["confirm", "notDues"] as const)("keeps the %s note in Activity after undo and out of report rows", async (kind) => {
+    vi.stubEnv("DEMO_SHEET_ID", undefined);
+    const { t, args, read, question, transfer } = await demo();
+    const note = "Private receipt check by phone";
+    const memberIds = kind === "confirm" ? question.options[0].memberIds : [];
+    await t.mutation(api.answers.give, { ...args, kind, transferId: transfer._id, memberIds, note: `  ${note}  ` });
+    const saved = await read();
+    const answer = saved.answers[0];
+    expect(answer.note).toBe(note);
+    expect(activity(saved)).toContain(note);
+
+    const reportId = await t.mutation(api.reports.create, args);
+    const report = await t.query(api.reports.get, { reportId, demoToken: args.demoToken });
+    expect(report?.rows).toHaveLength(saved.members.length);
+    expect(JSON.stringify(report?.rows)).not.toContain(note);
+
+    await t.mutation(api.answers.undo, { demoToken: args.demoToken, answerId: answer._id });
+    const undone = await read();
+    expect(undone.answers[0]).toMatchObject({ _id: answer._id, undoneAt: expect.any(Number), note });
+    const history = activity(undone);
+    expect(history).toContain("Undone");
+    expect(history).toContain(note);
+  });
+
+  it("limits a long confirmation note and omits a blank replacement", async () => {
+    const { t, args, read, question, transfer } = await demo();
+    const match = { ...args, kind: "confirm" as const, transferId: transfer._id, memberIds: question.options[0].memberIds };
+    await t.mutation(api.answers.give, { ...match, note: "x".repeat(281) });
+    expect((await read()).answers[0].note).toBe("x".repeat(280));
+    await t.mutation(api.answers.give, { ...match, note: "  " });
+    const { answers } = await read();
+    const current = answers.find((a) => a.undoneAt === undefined);
+    expect(current).toBeDefined();
+    expect(current).not.toHaveProperty("note");
   });
 
   it("avoids presenting a sample ledger as a guaranteed outcome", async () => {
