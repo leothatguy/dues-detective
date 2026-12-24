@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import type { Id } from "../../../convex/_generated/dataModel";
 import { listNames, money, plural, shortDate } from "../../lib/format";
-import { choiceKey, matchReason, notDues } from "./review";
+import { matchReason } from "./review";
 import { MEMBER } from "../../lib/labels";
 import { Button, Mark } from "../ui";
 import { useBoard, who, type BoardContext } from "./context";
-import { DuesBreakdown, MatchPreview } from "./MatchReview";
-import { MemberPicker } from "./MemberPicker";
+import { MatchChooser } from "./MatchChooser";
 
-type MemberId = Id<"members">;
 type Choice = NonNullable<BoardContext["data"]["batch"]["question"]>["options"][number];
 
 function reliable({ batch, run }: BoardContext["data"]) {
@@ -18,26 +14,11 @@ function reliable({ batch, run }: BoardContext["data"]) {
 /** The parent keys this view to the current version so a live change drops an old selection. */
 export function Question({ options, compare }: { options: Choice[]; compare: () => void }) {
   const ctx = useBoard();
-  const { data, busy } = ctx;
-  const [selection, setSelection] = useState<number | "manual" | "notDues" | null>(null);
-  const picker = useRef<HTMLButtonElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (selection === null && trigger.current) {
-      (trigger.current.isConnected ? trigger.current : picker.current)?.focus();
-      trigger.current = null;
-    }
-  }, [selection]);
-  const preview = (button: HTMLButtonElement, choice: typeof selection) => {
-    trigger.current = button;
-    setSelection(choice);
-  };
+  const { data } = ctx;
   const q = data.batch.question;
   const t = q && ctx.transfer.get(q.transferId);
   if (!q || !t) return null;
   const exact = reliable(data);
-  const selected = typeof selection === "number" ? options[selection] : selection === "notDues" ? notDues : null;
-  const confirm = (ids: MemberId[]) => void ctx.answer(t._id, "confirm", ids);
   const canCompare = t.mark?.ledgerA != null && t.mark.ledgerB != null && t.mark.ledgerA !== t.mark.ledgerB;
   return (
     <section className="question-slip" aria-labelledby="next-question">
@@ -61,34 +42,9 @@ export function Question({ options, compare }: { options: Choice[]; compare: () 
         </div>
         <h2 id="next-question">Whose dues does this cover?</h2>
         <p className="question-hint">{matchReason(t.mark?.evidence, options, exact, t.amount)}</p>
-        <div className="match-guide">
-          <h3>Dues from the member list</h3>
-          <span>{data.isDemo ? "Try a match without saving" : "Select a match to preview"}</span>
-        </div>
-        <div className="match-options" role="group" aria-label="Possible matches">
-          {options.map((option, i) => (
-            <button key={choiceKey(option)} aria-pressed={selection === i} disabled={busy}
-              onClick={(event) => preview(event.currentTarget, i)}>
-              <DuesBreakdown choice={option} amount={t.amount} />
-            </button>
-          ))}
-        </div>
-        {options.length >= 24 && <p className="mt-2 text-sm text-soft">Showing up to 24 matches. Use Someone else to search the full list.</p>}
-        {selection === "manual" ? (
-          <MemberPicker onCancel={() => setSelection(null)} onPick={confirm} transfer={t} />
-        ) : (
-          <>
-            {selected && (
-              <MatchPreview transfer={t} choice={selected} onCancel={() => setSelection(null)}
-                onConfirm={() => selected.memberIds.length ? confirm(selected.memberIds) : void ctx.answer(t._id, "notDues", [])} />
-            )}
-            <div className="question-tools">
-              <button ref={picker} type="button" disabled={busy} onClick={(event) => preview(event.currentTarget, "manual")}>Someone else…</button>
-              <button type="button" disabled={busy} onClick={(event) => preview(event.currentTarget, "notDues")}>It is not dues</button>
-              {canCompare && <button type="button" className="compare-link" onClick={compare}>Compare ledgers <span aria-hidden="true">→</span></button>}
-            </div>
-          </>
-        )}
+        <MatchChooser transfer={t} options={options} compare={canCompare ? compare : undefined}
+          onConfirm={(memberIds) => ctx.answer(t._id, memberIds.length ? "confirm" : "notDues", memberIds)}
+          more={options.length >= 24 && <p className="mt-2 text-sm text-soft">Showing up to 24 matches. Use Someone else to search the full list.</p>} />
       </div>
     </section>
   );
