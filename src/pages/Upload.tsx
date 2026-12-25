@@ -5,9 +5,11 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { demoMembers, demoTransfers } from "../../shared/demoBatch";
+import { BankRows, Drop, Preview } from "../components/CsvDrop";
 import { Button, ButtonRow } from "../components/ui";
-import { guess, monthFirst, readCsv, type Table, toIsoDate, toMinor } from "../lib/csv";
-import { downloadCsv, listNames, money, plural } from "../lib/format";
+import { toMinor } from "../lib/csv";
+import { bankRows, cell, MEMBER_FIELDS, parsedRows, TRANSFER_FIELDS, useCsv } from "../lib/csvFile";
+import { downloadCsv, money, plural } from "../lib/format";
 import { useGroups } from "../lib/useGroups";
 import { useSession } from "../lib/useSession";
 import { go } from "../lib/router";
@@ -17,19 +19,6 @@ import "./Files.css";
 import "./PeriodSetup.css";
 
 const batchDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
-const MEMBER_FIELDS = [
-  { id: "name", label: "Member name", words: ["name", "member", "full name"], required: true },
-  { id: "due", label: "Amount due", words: ["due", "amount", "fee", "owes", "subscription"], required: true },
-  { id: "code", label: "Member code", words: ["code", "member id", "id", "number", "no"], required: false },
-  { id: "household", label: "Household or group", words: ["household", "family", "group"], required: false },
-] as const;
-const TRANSFER_FIELDS = [
-  { id: "date", label: "Date", words: ["date", "posted", "value date"], required: true },
-  { id: "amount", label: "Amount received", words: ["credit", "amount", "paid in", "money in", "value"], required: true },
-  { id: "reference", label: "Reference", words: ["reference", "ref", "description", "narrative", "details", "memo"], required: false },
-  { id: "sender", label: "Sender name", words: ["sender", "payer", "from", "counterparty", "name"], required: false },
-] as const;
 
 function samples() {
   downloadCsv("sample-members.csv", [["Code", "Name", "Household", "Due"], ...demoMembers.map((m) => [m.code, m.name, m.household, money(m.due)])]);
@@ -60,56 +49,6 @@ export function Upload({ org }: { org: FunctionReturnType<typeof api.orgs.get> |
   return <PeriodForm key={group._id} group={group} />;
 }
 
-/** Keep a failed replacement separate from the last file the treasurer reviewed. */
-function useCsv(fields: typeof MEMBER_FIELDS | typeof TRANSFER_FIELDS) {
-  const [table, setTable] = useState<Table | null>(null);
-  const [map, setMap] = useState<Record<string, string>>({});
-  const [reading, setReading] = useState(false);
-  const [error, setError] = useState("");
-
-  const load = async (file?: File) => {
-    if (!file || reading) return;
-    setError("");
-    setReading(true);
-    try {
-      if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") {
-        setError("Choose a CSV file. Export it as CSV from your spreadsheet or bank first.");
-        return;
-      }
-      const next = await readCsv(file);
-      if (!next.rows.length) {
-        setError("This file has no data rows. Include the column headings and at least one row.");
-        return;
-      }
-      setTable(next);
-      setMap(Object.fromEntries(fields.map((f) => [f.id, guess(next.headers, [...f.words])])));
-    } catch (e) {
-      setError(e instanceof Error && e.message.includes("no column headings")
-        ? "This file needs a header row with the column names."
-        : "Could not read this file. Check the CSV and try again.");
-    } finally {
-      setReading(false);
-    }
-  };
-  const missing = fields.filter((f) => f.required && !map[f.id]).map((f) => f.label);
-  return { table, fields, map, setMap, load, reading, missing, error, keep: () => setError("") };
-}
-
-// A CSV can have an unnamed column. Unmapped fields must stay empty even then.
-function cell(row: Record<string, string>, column: string) {
-  return column ? row[column] ?? "" : "";
-}
-
-function parsedRows<T>(rows: T[], usable: (row: T) => boolean) {
-  const skipped: number[] = [];
-  const valid = rows.filter((row, i) => {
-    if (usable(row)) return true;
-    skipped.push(i + 1);
-    return false;
-  });
-  return { valid, skipped };
-}
-
 type SetupGroup = NonNullable<FunctionReturnType<typeof api.orgs.mine>>[number];
 const methods = { reuse: "Reuse member list", type: "Type names", paste: "Paste rows", csv: "Upload CSV" };
 type Method = keyof typeof methods;
@@ -126,6 +65,7 @@ function PeriodForm({ group }: { group: SetupGroup }) {
   const pastedRows = useRef<HTMLTextAreaElement>(null);
   const [sourceBatchId, setSourceBatchId] = useState(batches[0]?._id);
   const [empty, setEmpty] = useState(true);
+  const [carry, setCarry] = useState(false);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
 
@@ -142,18 +82,13 @@ function PeriodForm({ group }: { group: SetupGroup }) {
       code: cell(r, fields.code), name: cell(r, fields.name), household: cell(r, fields.household), due: toMinor(cell(r, fields.due)),
     })), (m) => m.name.trim() !== "" && m.due > 0);
   }, [members.table, members.map]);
-  const transferRows = useMemo(() => {
-    const fields = transfers.map;
-    const rows = transfers.table?.rows ?? [];
-    const usDates = monthFirst(rows.map((r) => cell(r, fields.date)));
-    return parsedRows(rows.map((r) => ({
-      date: toIsoDate(cell(r, fields.date), usDates), amount: toMinor(cell(r, fields.amount)), sender: cell(r, fields.sender), reference: cell(r, fields.reference),
-    })), (t) => t.amount > 0);
-  }, [transfers.table, transfers.map]);
+  const transferRows = useMemo(() => bankRows(transfers.table, transfers.map), [transfers.table, transfers.map]);
 
   const rows = method === "csv" ? memberRows.valid : entry.valid;
   const count = reuse ? previous?.count ?? 0 : rows.length;
-  const due = reuse ? previous?.totalDue ?? 0 : rows.reduce((sum, m) => sum + m.due, 0);
+  const owing = reuse && previous ? previous.carry : undefined;
+  const carrying = carry && !!owing?.members;
+  const due = reuse ? (previous?.totalDue ?? 0) + (carrying ? owing!.total : 0) : rows.reduce((sum, m) => sum + m.due, 0);
   let guidance = "";
   if (!period.trim() || duplicate) {
     guidance = "Choose a distinct period name.";
@@ -174,7 +109,7 @@ function PeriodForm({ group }: { group: SetupGroup }) {
     setWorking(true);
     setError("");
     try {
-      const source = reuse ? { sourceBatchId } : { members: rows };
+      const source = reuse ? { sourceBatchId, carry: carrying || undefined } : { members: rows };
       const batchId = await create({ orgId, name, period: tidy(period), ...source, startEmpty: empty, transfers: empty ? [] : transferRows.valid });
       if (location.pathname === `/new/${orgId}`) go(`/b/${batchId}`);
     } catch (e) {
@@ -226,7 +161,31 @@ function PeriodForm({ group }: { group: SetupGroup }) {
                 <p role="alert" className="mt-3 text-sm text-brick">Choose a different period or enter the members yourself.</p>
               ) : previous === undefined ? (
                 <p role="status" className="mt-3 text-sm text-soft">Loading the member list…</p>
-              ) : <Preview count={previous.count}><MemberRows rows={previous.preview} /></Preview>}
+              ) : (
+                <>
+                  {owing && (owing.members > 0 || owing.unclear > 0) && (
+                    <div className="period-carry">
+                      {owing.members > 0 ? (
+                        <label>
+                          <input type="checkbox" checked={carry} disabled={working} onChange={(e) => setCarry(e.target.checked)} />
+                          <span>
+                            Carry unpaid balances forward
+                            <span className="block font-normal text-soft">
+                              {plural(owing.members, "member")} still {owing.members === 1 ? "owes" : "owe"} {money(owing.total)} for <bdi>{sourceBatch.period}</bdi>. It is added to their dues.
+                            </span>
+                          </span>
+                        </label>
+                      ) : <p className="font-medium">No clear balance to carry forward.</p>}
+                      {owing.unclear > 0 && (
+                        <p className="text-amber">
+                          {plural(owing.unclear, "balance")} in <bdi>{sourceBatch.period}</bdi> still {owing.unclear === 1 ? "needs" : "need"} review and will not be carried. Settle {owing.unclear === 1 ? "it" : "them"} there first.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <Preview count={previous.count}><MemberRows rows={previous.preview} carried={carrying} /></Preview>
+                </>
+              )}
             </>
           ) : method === "csv" ? (
             <>
@@ -268,12 +227,7 @@ function PeriodForm({ group }: { group: SetupGroup }) {
               <>
                 <p className="mb-3 text-sm text-soft">Include dates, amounts received and any references. Remove account numbers first.</p>
                 <Drop title="Bank export" file={transfers} disabled={working} skipped={transferRows.skipped} limit={2500}>
-                  {transferRows.valid.slice(0, 10).map((t, i) => (
-                    <li key={i}>
-                      <span>{t.reference || "(blank reference)"}<span className="block text-sm text-soft">{[t.date || "No date", t.sender].filter(Boolean).join(" · ")}</span></span>
-                      <span className="num">{money(t.amount)}</span>
-                    </li>
-                  ))}
+                  <BankRows rows={transferRows.valid.slice(0, 10)} />
                 </Drop>
               </>
             )}
@@ -379,90 +333,16 @@ function FileCard({ title, hint, bank = false, busy, children }: {
   );
 }
 
-function MemberRows({ rows }: { rows: NonNullable<FunctionReturnType<typeof api.batches.memberList>>["preview"] }) {
-  return rows.map((m, i) => (
-    <li key={i}>
-      <span>{m.name}<span className="block text-sm text-soft">{[m.code, m.household].filter(Boolean).join(" · ")}</span></span>
-      <span className="num">{money(m.due)}</span>
-    </li>
-  ));
-}
-
-function Preview({ count, bank, expanded = true, children }: { count: number; bank?: boolean; expanded?: boolean; children: ReactNode }) {
-  return (
-    <details className="files-preview mt-1" open={expanded}>
-      <summary>Preview {count > 10 ? "the first 10 rows" : plural(count, "row")}</summary>
-      {bank && <p className="mb-1 text-xs text-soft">Dates are read day first unless the file shows month first.</p>}
-      <ul>{children}</ul>
-    </details>
-  );
-}
-
-function Drop({ title, file, disabled, skipped, limit, children }: {
-  title: string; file: ReturnType<typeof useCsv>; disabled: boolean; skipped: number[]; limit: number; children: ReactNode;
+function MemberRows({ rows, carried }: {
+  rows: { code: string; name: string; household: string; due: number; owed?: number }[]; carried?: boolean;
 }) {
-  const [dragging, setDragging] = useState(false);
-  const { table, map, missing, error } = file;
-  const bank = file.fields === TRANSFER_FIELDS;
-  const locked = disabled || file.reading;
-  const usable = (table?.rows.length ?? 0) - skipped.length;
-  const reason = bank ? "Only payments above zero are included." : "Each member needs a name and an amount due above zero.";
-
-  return (
-    <>
-      <label
-        className={`files-drop${table ? " has-table" : ""}${dragging ? " dragging" : ""}`}
-        onDragOver={(e) => { e.preventDefault(); if (!locked) setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => { e.preventDefault(); setDragging(false); if (!locked) void file.load(e.dataTransfer.files[0]); }}
-      >
-        <input type="file" accept=".csv,text/csv" className="sr-only" aria-label={`${title} CSV`} disabled={locked}
-          onChange={(e) => { void file.load(e.target.files?.[0]); e.target.value = ""; }} />
-        {table && <span className="max-w-full font-medium">{table.name}</span>}
-        <span className="font-medium text-action">{file.reading ? "Reading…" : table ? "Replace CSV" : "Choose a CSV file"}</span>
-        {!table && <span className="text-sm text-soft">or drop it here</span>}
-      </label>
-      {error && (
-        <div className="mt-3 text-sm text-brick" role="alert">
-          {error}
-          {table && <div className="mt-2"><Button size="sm" onClick={file.keep}>Keep previous file</Button></div>}
-        </div>
-      )}
-      {table && (
-        <>
-          <fieldset disabled={locked} className="mt-5 min-w-0 space-y-2">
-            <legend className="mb-2 font-medium">Check the columns</legend>
-            {file.fields.map((field) => (
-              <label key={field.id} className="files-map">
-                <span>{field.label}{!field.required && <span className="text-soft"> (optional)</span>}</span>
-                <select className="files-field" value={map[field.id] ?? ""} aria-invalid={field.required && !map[field.id]}
-                  onChange={(e) => file.setMap({ ...map, [field.id]: e.target.value })}>
-                  <option value="">{field.required ? "Choose a column" : "Not in this file"}</option>
-                  {table.headers.map((heading) => <option key={heading} value={heading}>{heading}</option>)}
-                </select>
-              </label>
-            ))}
-          </fieldset>
-          <div className="perforation my-4" aria-hidden="true" />
-          <div className="text-sm" role="status">
-            {missing.length ? (
-              <p className="text-brick">Choose a column for {listNames(missing)}.</p>
-            ) : (
-              <>
-                <p className="font-medium">{usable} of {table.rows.length} rows usable</p>
-                {usable > limit && <p className="mt-1 text-brick">Split this file into lists of up to {limit.toLocaleString("en")} rows.</p>}
-                {skipped.length > 0 && (
-                  <p className="mt-1 text-amber">
-                    Skipped {skipped.length === 1 ? "data row" : "data rows"} {skipped.slice(0, 8).join(", ")}{skipped.length > 8 ? ` and ${skipped.length - 8} more` : ""}. {reason}
-                  </p>
-                )}
-                {bank && !map.reference && <p className="mt-1 text-amber">Without a reference column, any member with matching dues could fit.</p>}
-              </>
-            )}
-          </div>
-          {!missing.length && usable > 0 && <Preview count={usable} bank={bank}>{children}</Preview>}
-        </>
-      )}
-    </>
-  );
+  return rows.map((m, i) => {
+    const owed = carried ? m.owed ?? 0 : 0;
+    return (
+      <li key={i}>
+        <span>{m.name}<span className="block text-sm text-soft">{[m.code, m.household, owed > 0 && `includes ${money(owed)} carried`].filter(Boolean).join(" · ")}</span></span>
+        <span className="num">{money(m.due + owed)}</span>
+      </li>
+    );
+  });
 }

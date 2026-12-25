@@ -105,7 +105,8 @@ export function Members({ initialHousehold, owing, onPay }: {
                     <span className="num">{m.code}</span>{m.household && ` · ${m.household}`}
                   </p>
                 </div>
-                <p className="text-right"><span className="num font-medium">{money(m.due)}</span> <span className="text-xs text-soft">dues</span></p>
+                <p className="text-right"><span className="num font-medium">{money(m.due)}</span> <span className="text-xs text-soft">dues</span>
+                  {!!m.carried && <span className="block text-xs text-soft">incl. <span className="num">{money(m.carried)}</span> from <bdi>{data.batch.carriedFrom ?? "an earlier period"}</bdi></span>}</p>
                 <div className="records-reason">
                   <span className="records-status" data-tone={label?.tone}>{label?.text ?? "Awaiting check"}</span>
                   {m.mark && (balance === undefined

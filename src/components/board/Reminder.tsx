@@ -23,7 +23,8 @@ export function Reminder({ member, balance, showName, onPay }: { member: MemberR
       </div>
       {open && !busy && (
         <MessageDraft title={`Reminder for ${member.name}`}
-          message={reminderMessage(data.orgName, data.batch.period, member.name, member.due, balance)}
+          message={reminderMessage(data.orgName, data.batch.period, member.name, member.due, balance,
+            member.carried ? { amount: member.carried, from: data.batch.carriedFrom } : undefined)}
           onClose={() => { setOpen(false); trigger.current?.querySelector<HTMLButtonElement>("button[aria-expanded]")?.focus(); }} />
       )}
     </>

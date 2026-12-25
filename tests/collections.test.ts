@@ -28,7 +28,10 @@ describe("reminder balances", () => {
     expect(draft).toContain("40.00 of 70.00, leaving 30.00 outstanding");
     const unpaid = reminderMessage("Oak Club", "This period", member.name, 7000, 7000);
     expect(unpaid).toContain("70.00 outstanding");
-    expect(unpaid).not.toMatch(/This period|0\.00 of/);
+    expect(unpaid).not.toMatch(/This period|0\.00 of|carried/);
+    const carried = { amount: 3500, from: "September" };
+    expect(reminderMessage("Oak Club", "October", member.name, 7000, 7000, carried)).toContain("That includes 35.00 carried over from September.");
+    expect(reminderMessage("Oak Club", "October", member.name, 7000, 3000, carried)).not.toContain("carried");
   });
 
   it("pauses reminders on pending checks, stale results and current disagreements", () => {
