@@ -1,7 +1,8 @@
 import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
-import { plural } from "../../lib/format";
+import { amountInCents } from "../../../shared/periodChanges";
+import { money, plural } from "../../lib/format";
 import { Button, ButtonRow } from "../ui";
 import { Switch } from "./Controls";
 import { type BoardData, useBoard } from "./context";
@@ -41,14 +42,19 @@ function Assumptions() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
+  // The typed text, kept apart so a half-typed amount is never saved.
+  const [typed, setTyped] = useState<string>();
   const stale = draft && draft.version !== batch.version;
   const values = draft && !stale ? draft.values : batch.assumptions;
   const disabled = busy || saving;
+  const allowed = batch.assumptions.tolerance ? money(batch.assumptions.tolerance) : "";
+  const invalid = typed !== undefined && !stale && !/^\s*(0+([.,]0{1,2})?)?\s*$/.test(typed) && !amountInCents(typed);
 
   const change = (patch: Partial<typeof values>) => {
     const next = { ...values, ...patch };
     const unchanged = next.everyTransferIsDues === batch.assumptions.everyTransferIsDues
-      && next.paidInFull === batch.assumptions.paidInFull;
+      && next.paidInFull === batch.assumptions.paidInFull
+      && (next.tolerance ?? 0) === (batch.assumptions.tolerance ?? 0);
     setDraft(unchanged ? undefined : { version: batch.version, values: next });
     setFailed(false);
     setMessage("");
@@ -56,6 +62,7 @@ function Assumptions() {
 
   const reset = (text: string) => {
     setDraft(undefined);
+    setTyped(undefined);
     setFailed(false);
     setMessage(text);
     if (document.activeElement === document.body || heading.current?.parentElement?.contains(document.activeElement)) {
@@ -64,7 +71,7 @@ function Assumptions() {
   };
 
   const save = async () => {
-    if (!draft || stale || disabled) return;
+    if (!draft || stale || disabled || invalid) return;
     setSaving(true);
     setFailed(false);
     try {
@@ -91,6 +98,20 @@ function Assumptions() {
           label="Amounts are paid in full"
           help="Turn off to allow part payments. Smaller amounts may fit more members."
         />
+        <label className="block pl-12">
+          <span className="block text-sm font-medium leading-6">Allow a small difference</span>
+          <span className="mt-1 block text-[13px] leading-5 text-soft">
+            For bank fees or rounding. A payment this close to the dues counts as paid in full when nothing fits exactly.
+          </span>
+          <input inputMode="decimal" placeholder="0.00" disabled={disabled} aria-invalid={invalid}
+            className="num mt-2 block min-h-11 w-28 rounded-[.625rem] border border-rule-strong bg-sheet px-3 py-2 text-base disabled:opacity-60 aria-invalid:border-brick"
+            value={stale ? allowed : typed ?? allowed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              change({ tolerance: amountInCents(e.target.value) || undefined });
+            }} />
+          {invalid && <span className="mt-1 block text-[13px] text-brick">Enter an amount such as 0.50.</span>}
+        </label>
       </div>
       {draft && (!stale || saving) && (
         <div className="mt-4 border-l-2 border-cobalt pl-3">
@@ -98,7 +119,7 @@ function Assumptions() {
             Applying these changes will recheck the whole period. Existing answers stay on file.
           </p>
           <ButtonRow className="mt-3">
-            <Button size="sm" kind="primary" disabled={disabled} onClick={() => void withWrite(save)}>
+            <Button size="sm" kind="primary" disabled={disabled || invalid} onClick={() => void withWrite(save)}>
               {saving ? "Applying…" : "Apply changes"}
             </Button>
             <Button size="sm" disabled={saving} onClick={() => reset("Changes cancelled.")}>Cancel</Button>

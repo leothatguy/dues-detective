@@ -3,7 +3,7 @@ import type { BoardData, TransferRow } from "./context";
 
 type Choice = NonNullable<BoardData["batch"]["question"]>["options"][number];
 
-export type Match = Pick<Choice, "memberIds" | "part">;
+export type Match = Pick<Choice, "memberIds" | "part"> & { near?: number };
 
 export function choiceKey(choice: Match) {
   return (choice.part ? "part-" : "full-") + [...choice.memberIds].sort().join(",");

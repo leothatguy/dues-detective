@@ -26,6 +26,11 @@ export function DuesBreakdown({ choice, amount }: { choice: Match; amount: numbe
         <span>{single ? "Dues" : "Total due"}</span><span className="num">{money(total)}</span>
       </span>
       {choice.part && <span className="mt-1 block text-xs text-amber">Part payment · {money(total - amount)} short</span>}
+      {!choice.part && !!choice.near && (
+        <span className="mt-1 block text-xs text-soft">
+          {money(Math.abs(choice.near))} {choice.near > 0 ? "under" : "over"} the dues · counts as paid in full
+        </span>
+      )}
     </span>
   );
 }
