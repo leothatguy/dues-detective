@@ -83,9 +83,9 @@ const reportStatus = { paid: "Paid", partPaid: "Part paid", unpaid: "Not paid", 
 /** The preview and the frozen copy use the same evidence as the dashboard.
  * A confirmed part payment is still a fact even when its split is unclear. */
 export function reportSnapshot(ledger: Ledger) {
-  const { totals: { collected }, balances, unmatched, allowReminders, disputed } = collections(ledger);
+  const { totals: progress, balances, unmatched, allowReminders, disputed } = collections(ledger);
   const labels = new Map<string, keyof typeof reportStatus>();
-  const totals = { paid: 0, partPaid: 0, unpaid: 0, undecided: 0, collected };
+  const totals = { paid: 0, partPaid: 0, unpaid: 0, undecided: 0, collected: progress.collected };
   const reviewNames: string[] = [];
   const reviewIds = new Set<string>();
   const rows = ledger.members.map(({ _id, code, name, household, due, mark }) => {
@@ -100,5 +100,5 @@ export function reportSnapshot(ledger: Ledger) {
     const reason = held ? "Needs review. An unmatched transfer may belong to this member." : mark?.why ?? "";
     return { code, name, household, due, status: reportStatus[label], reason };
   });
-  return { totals, rows, reviewNames, reviewIds, disputed, labels, balances, allowReminders };
+  return { totals, progress, rows, reviewNames, reviewIds, disputed, labels, balances, allowReminders };
 }
