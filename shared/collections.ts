@@ -2,7 +2,7 @@ import { unmatchedMembers } from "../convex/matching";
 
 type Member = {
   _id: string; name: string; code: string; household: string; due: number;
-  mark: { checked: boolean; label: string; paidBy?: string | null; why?: string } | null;
+  mark: { checked: boolean; label: string; paidBy?: string | null; confirmedTotal?: number; why?: string } | null;
 };
 type Transfer = {
   _id: string; amount: number; reference: string;
@@ -58,13 +58,14 @@ export function collections({ batch, run, members, transfers }: Ledger) {
   // split. Count the money once and withhold individual reminders.
   for (const [id, group] of partial) {
     const payment = payments.get(id);
-    if (!ready || !payment?.mark?.checked || payment.mark.label !== "placed" ||
-        group.some((m) => !m.mark?.checked) || payment.amount <= 0 ||
-        payment.amount >= group.reduce((sum, m) => sum + m.due, 0)) continue;
-    totals.collected += payment.amount;
-    totals.unresolved -= payment.amount;
+    const received = group.length === 1 ? group[0].mark?.confirmedTotal ?? payment?.amount : payment?.amount;
+    if (!ready || received === undefined || !payment?.mark?.checked || payment.mark.label !== "placed" ||
+        group.some((m) => !m.mark?.checked) || received <= 0 ||
+        received >= group.reduce((sum, m) => sum + m.due, 0)) continue;
+    totals.collected += received;
+    totals.unresolved -= received;
     if (group.length === 1 && !unmatched.has(group[0]._id)) {
-      const balance = group[0].due - payment.amount;
+      const balance = group[0].due - received;
       balances.set(group[0]._id, balance);
       totals.unresolved -= balance;
       totals.outstanding += balance;

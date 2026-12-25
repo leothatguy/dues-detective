@@ -3,8 +3,8 @@
  *
  * A treasurer loads a member list (roster) and one period of bank transfers
  * (batch). The matching engine in ./matching.ts labels every transfer and
- * member by looking at every valid way to match the whole batch. Answers are
- * the only thing a person adds; every answer raises `batches.version` in the
+ * member by looking at every valid way to match the whole batch. New payments,
+ * members and decisions all raise `batches.version` in the
  * same transaction, and a solver result is stored only if its version still
  * matches, so a slow sandbox run can never overwrite a newer answer.
  */
@@ -113,6 +113,7 @@ export default defineSchema({
     label: vMemberLabel,
     why: v.string(),
     paidBy: v.optional(v.id("transfers")),
+    confirmedTotal: v.optional(v.number()), // one verified credit from multiple instalments
     checked: v.boolean(),
     ledgerA: vStatus,
     ledgerB: vStatus,
@@ -129,7 +130,31 @@ export default defineSchema({
     byName: v.string(),
     atVersion: v.number(),
     undoneAt: v.optional(v.number()),
+    // Immutable decision evidence at atVersion. The batch already owns the
+    // names and transfer details, so this only stores references and labels.
+    explanation: v.optional(v.object({
+      before: v.number(), after: v.number(), placed: v.number(), changed: v.number(),
+      steps: v.array(v.object({
+        transferId: v.id("transfers"), memberIds: v.array(v.id("members")),
+        part: v.boolean(), excluded: v.optional(v.id("members")),
+      })),
+      changes: v.array(v.object({
+        memberId: v.id("members"), from: vMemberLabel, to: vMemberLabel,
+        balance: v.optional(v.number()),
+      })),
+    })),
   }).index("by_batch", ["batchId"]),
+
+  // One private clarification per transfer. A reply cannot change a match.
+  payerRequests: defineTable({
+    batchId: v.id("batches"),
+    transferId: v.id("transfers"),
+    batchVersion: v.number(),
+    expiresAt: v.number(),
+    keyHash: v.optional(v.string()), // removed atomically on submission
+    reply: v.optional(v.string()),
+    repliedAt: v.optional(v.number()),
+  }).index("by_batch", ["batchId", "transferId"]),
 
   // One row per CP-SAT cross-check in a Daytona sandbox.
   solverRuns: defineTable({

@@ -11,17 +11,20 @@
  */
 import { MINUTE, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { start, WorkflowManager } from "@convex-dev/workflow";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, type MutationCtx } from "./_generated/server";
-import { solve, solverJobs, type Answer, type Solution } from "./matching";
+import { solvePayments } from "../shared/instalments";
+import { solverJobs, type Answer, type Solution } from "./matching";
 import { MAX_ROWS, vVerdict } from "./schema";
 
 export const workflow = new WorkflowManager(components.workflow);
 export const limits = new RateLimiter(components.rateLimiter, {
   startDemo: { kind: "token bucket", rate: 30, period: MINUTE, capacity: 60 }, // all visitors together
   answer: { kind: "token bucket", rate: 40, period: MINUTE, capacity: 40 }, // per batch
+  payerLink: { kind: "token bucket", rate: 20, period: MINUTE, capacity: 20 },
+  payerReply: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 120 },
   upload: { kind: "token bucket", rate: 10, period: HOUR, capacity: 10 }, // per treasurer
   sandbox: { kind: "token bucket", rate: 20, period: MINUTE, capacity: 20 }, // Daytona quota
   sheetReport: { kind: "fixed window", rate: 40, period: HOUR }, // Google Sheets quota
@@ -48,20 +51,21 @@ async function load(ctx: MutationCtx, batch: Doc<"batches">) {
   const [members, transfers, answers] = await Promise.all([
     ctx.db.query("members").withIndex("by_roster", (q) => q.eq("rosterId", batch.rosterId)).take(MAX_ROWS),
     ctx.db.query("transfers").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
-    ctx.db.query("answers").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
+    ctx.db.query("answers").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS + 1),
   ]);
+  if (answers.length > MAX_ROWS) throw new ConvexError("This batch has reached the limit of 2,500 recorded decisions.");
   const live: Answer[] = answers.filter((a) => a.undoneAt === undefined).map((a) =>
     a.kind === "confirm" ? { kind: "confirm", transferId: a.transferId, memberIds: a.memberIds }
     : a.kind === "ruleOut" ? { kind: "ruleOut", transferId: a.transferId, memberId: a.memberIds[0] }
     : { kind: "notDues", transferId: a.transferId });
-  const solution = solve({
+  const { solution, credits } = solvePayments({
     members: members.map((m) => ({ id: m._id, code: m.code, name: m.name, household: m.household, due: m.due })),
     transfers: transfers.map((t) => ({ id: t._id, date: t.date, amount: t.amount, sender: t.sender, reference: t.reference })),
     assumptions: batch.assumptions,
     answers: live,
     nodeBudget: 150_000,
   });
-  return { members, transfers, solution };
+  return { members, transfers, solution, credits };
 }
 
 const STORED_OPTIONS = 24;
@@ -71,8 +75,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * Re-label the batch at `version`. Called from the mutation that changed it,
  * so the answer and its consequences commit together.
  */
-export async function resolve(ctx: MutationCtx, batch: Doc<"batches">, version: number, first = false): Promise<void> {
-  const { solution } = await load(ctx, batch);
+export async function resolve(ctx: MutationCtx, batch: Doc<"batches">, version: number, first = false) {
+  const { solution, members, transfers, credits } = await load(ctx, batch);
   const oldT = new Map((await ctx.db.query("transferLabels").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS)).map((l) => [l.transferId as string, l]));
   const oldM = new Map((await ctx.db.query("memberLabels").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS)).map((l) => [l.memberId as string, l]));
 
@@ -95,6 +99,7 @@ export async function resolve(ctx: MutationCtx, batch: Doc<"batches">, version: 
   for (const m of solution.members) {
     const next = {
       batchId: batch._id, memberId: m.memberId as Id<"members">, label: m.label, why: m.why,
+      confirmedTotal: credits.get(m.memberId),
       paidBy: (m.paidBy ?? undefined) as Id<"transfers"> | undefined, checked: m.checked, ledgerA: m.ledgerA, ledgerB: m.ledgerB,
     };
     const old = oldM.get(m.memberId);
@@ -115,6 +120,7 @@ export async function resolve(ctx: MutationCtx, batch: Doc<"batches">, version: 
     ...(first ? { unclearAtStart: solution.transfers.filter((t) => t.label === "needsQuestion").length } : {}),
   });
   if (solution.groups.length) await start(ctx, internal.solve.crossCheck, { batchId: batch._id, version });
+  return { oldT, oldM, solution, members, transfers, credits };
 }
 
 function rank(t: Solution["transfers"][number], i: number): number {
