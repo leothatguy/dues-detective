@@ -17,6 +17,7 @@ export const MAX_ROWS = 2500;
 export const vAssumptions = v.object({
   everyTransferIsDues: v.boolean(), // off: a transfer with no usable reference may be other money
   paidInFull: v.boolean(), // off: a transfer may be a part payment
+  tolerance: v.optional(v.number()), // minor units an amount may differ from the dues (bank fee, rounding)
 });
 export const vTransferLabel = v.union(
   v.literal("placed"), // same member(s) in every valid ledger
@@ -31,7 +32,10 @@ export const vMemberLabel = v.union(
 );
 export const vStatus = v.union(v.literal("paid"), v.literal("partPaid"), v.literal("unpaid"));
 export const vAnswerKind = v.union(v.literal("confirm"), v.literal("ruleOut"), v.literal("notDues"));
-const vOption = v.object({ memberIds: v.array(v.id("members")), part: v.boolean(), settles: v.number() });
+const vOption = v.object({
+  memberIds: v.array(v.id("members")), part: v.boolean(), settles: v.number(),
+  near: v.optional(v.number()), // dues minus amount, when the match relies on the allowed difference
+});
 
 export default defineSchema({
   // One group (club, cooperative, association). WorkOS holds the matching organisation.
@@ -44,6 +48,15 @@ export default defineSchema({
     sheetConnected: v.optional(v.boolean()),
     sheetCreationStartedAt: v.optional(v.number()),
   }).index("by_owner", ["ownerSubject"]),
+
+  // Treasurers the owner invited to work on a group's dues. WorkOS holds the matching membership.
+  treasurers: defineTable({
+    orgId: v.id("orgs"),
+    subject: v.string(), // WorkOS user id
+    name: v.string(),
+  }).index("by_org", ["orgId", "subject"]).index("by_subject", ["subject"]),
+  // A one-use link the owner shares. Only the digest of its key is stored.
+  invites: defineTable({ orgId: v.id("orgs"), keyHash: v.string(), expiresAt: v.number() }).index("by_org", ["orgId"]),
 
   // A visitor's private copy of the demo batch. Swept by a cron after 24 hours.
   demoSessions: defineTable({ token: v.string(), expiresAt: v.number() })
@@ -63,6 +76,7 @@ export default defineSchema({
     name: v.string(),
     household: v.string(),
     due: v.number(), // minor units (cents, kobo, pence)
+    carried: v.optional(v.number()), // the part of `due` brought forward from an earlier period
   }).index("by_roster", ["rosterId"]),
 
   batches: defineTable({
@@ -72,6 +86,7 @@ export default defineSchema({
     name: v.string(),
     period: v.string(),
     periodKey: v.optional(v.string()),
+    carriedFrom: v.optional(v.string()), // the period whose unpaid balances were added to these dues
     assumptions: vAssumptions,
     version: v.number(), // raised with every answer and every switch
     solvedVersion: v.number(), // the version the labels on screen belong to
@@ -90,6 +105,7 @@ export default defineSchema({
     amount: v.number(),
     sender: v.string(),
     reference: v.string(),
+    manual: v.optional(v.boolean()), // recorded by hand, so a later bank file may repeat it
   }).index("by_batch", ["batchId", "row"]),
 
   // Current label of each transfer, with every possible match and whether any valid ledger uses it.
@@ -103,6 +119,7 @@ export default defineSchema({
     checked: v.boolean(),
     options: v.array(v.object({
       memberIds: v.array(v.id("members")), part: v.boolean(), possible: v.union(v.boolean(), v.null()),
+      near: v.optional(v.number()),
     })),
     optionCount: v.number(),
     ledgerA: v.optional(v.number()), // index into options
