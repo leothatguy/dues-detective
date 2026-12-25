@@ -1,9 +1,11 @@
+import { periodRoute } from "./periodRoute";
+
 const KNOWN = "dues-detective:signed-in";
 const TRIED = "dues-detective:restore-tried";
 
 /** Limit automatic sign-in and return URLs to this app's private routes. */
 export function isWorkspace(path: string) {
-  return path === "/groups" || /^\/(b|new)\/[a-z0-9]+$/.test(path);
+  return path === "/groups" || /^\/new\/[a-z0-9]+$/.test(path) || !!periodRoute(path);
 }
 
 export function isAuthReturn(search: string) {

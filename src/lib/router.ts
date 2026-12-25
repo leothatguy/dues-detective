@@ -11,9 +11,10 @@ export function usePath(): string {
   return path;
 }
 
-export function go(path: string): void {
+export function go(path: string, options: { replace?: boolean; keepScroll?: boolean } = {}): void {
   if (path === window.location.pathname) return;
-  window.history.pushState({}, "", path);
+  if (options.replace) window.history.replaceState({}, "", path);
+  else window.history.pushState({}, "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo({ top: 0 });
+  if (!options.keepScroll) window.scrollTo({ top: 0 });
 }

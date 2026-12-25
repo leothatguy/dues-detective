@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { periodPath, periodRoute } from "../src/lib/periodRoute";
 import { canResume, isAuthReturn, isWorkspace, rememberSignIn, restoreOnce } from "../src/lib/restore";
 
 function storage() {
@@ -27,7 +28,7 @@ describe("restoring a workspace", () => {
     expect(canResume()).toBe(true);
   });
 
-  it.each(["/groups", "/new/org1", "/b/batch1"])("restores %s once and keeps its destination", async (path) => {
+  it.each(["/groups", "/new/org1", "/b/batch1", "/b/a01/payment", "/b/a01/members/new", "/b/a01/report"])("restores %s once and keeps its destination", async (path) => {
     const redirect = vi.fn(async () => {});
     expect(await restoreOnce(path, redirect)).toBe(false);
     rememberSignIn(true);
@@ -38,6 +39,14 @@ describe("restoring a workspace", () => {
     expect(canResume()).toBe(true);
     rememberSignIn(false);
     expect(canResume()).toBe(false);
+  });
+
+  it("opens the chosen form only on its dedicated path and preserves the period when switching views", () => {
+    expect(periodRoute("/b/a01/members/new")).toEqual({ id: "a01", view: "members", form: "members" });
+    expect(periodRoute("/b/a01/payment")).toEqual({ id: "a01", view: "review", form: "payment" });
+    for (const view of ["review", "members", "transfers", "report", "ledgers", "activity"] as const) {
+      expect(periodRoute(periodPath("a01", view))).toEqual({ id: "a01", view });
+    }
   });
 
   it("stops trying after a failed redirect, without blocking a fresh sign-in", async () => {
@@ -62,7 +71,7 @@ describe("restoring a workspace", () => {
     expect(isAuthReturn("?state=return&code=example")).toBe(true);
     expect(isAuthReturn("?error=access_denied")).toBe(true);
     expect(isAuthReturn("")).toBe(false);
-    for (const path of ["https://example.com", "//example.com", "/groups/other", "/b/", "/new/"]) {
+    for (const path of ["https://example.com", "//example.com", "/groups/other", "/b/", "/new/", "/b/a01/", "/b/a01/remove", "/b/a01/../members", "/b/a01/payment/extra", "/b/a01/report?next=foo", "/b/a01/constructor"]) {
       expect(isWorkspace(path)).toBe(false);
     }
   });
