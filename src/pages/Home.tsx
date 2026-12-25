@@ -164,6 +164,7 @@ export function Home() {
           <div className="footer-links">
             <span className="flex items-center gap-2 font-bold"><Mark />Dues Detective</span>
             <span>Built for Build Break on Convex with Daytona, Composio, WorkOS and Sentry.</span>
+            <a href="/watch.html">Watch the 49-second demo</a>
             <a href="https://github.com/leothatguy/dues-detective" target="_blank" rel="noreferrer">Source on GitHub ↗</a>
           </div>
         </div>
