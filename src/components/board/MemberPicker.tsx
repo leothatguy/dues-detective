@@ -66,10 +66,10 @@ export function MemberPicker({ onPick, onCancel, transfer }: { onPick: (ids: Id<
         </p>
         {!!chosen.length && total !== amount && (
           <p className="mt-1 text-amber">
-            The transfer is {money(Math.abs(amount - total))} {amount > total ? "more" : "less"} than the selected dues. Check the difference before confirming.
+            The transfer is {money(Math.abs(amount - total))} {amount > total ? "more" : "less"} than the selected dues. {amount > total ? "Check who else it covers." : "Check the difference before confirming."}
           </p>
         )}
-        {!!chosen.length && (
+        {!!chosen.length && total >= amount && (
           <div className="mt-3">
             <p className="kicker mb-1">If you confirm</p>
             <MatchOutcome transfer={transfer} choice={{ memberIds: chosen, part: total > amount }} />
@@ -78,7 +78,7 @@ export function MemberPicker({ onPick, onCancel, transfer }: { onPick: (ids: Id<
       </div>
       {!!chosen.length && <ConfirmationNote value={note} onChange={setNote} />}
       <ButtonRow className="mt-2">
-        <Button kind="primary" size="sm" disabled={!chosen.length || busy} onClick={() => onPick(chosen, note)}>{busy ? "Saving…" : "Confirm match"}</Button>
+        <Button kind="primary" size="sm" disabled={!chosen.length || total < amount || busy} onClick={() => onPick(chosen, note)}>{busy ? "Saving…" : "Confirm match"}</Button>
         <Button kind="ghost" size="sm" onClick={onCancel}>Cancel</Button>
       </ButtonRow>
     </fieldset>
