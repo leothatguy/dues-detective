@@ -4,6 +4,7 @@ import { MEMBER } from "../../lib/labels";
 import { Button, Mark } from "../ui";
 import { useBoard, who, type BoardContext } from "./context";
 import { Ledgers } from "./Ledgers";
+import { Reminder } from "./Reminder";
 import { MatchChooser } from "./MatchChooser";
 
 type Choice = NonNullable<BoardContext["data"]["batch"]["question"]>["options"][number];
@@ -47,7 +48,11 @@ export function Question({ options }: { options: Choice[] }) {
           </span>
         </div>
         <h2 id="next-question">Whose dues does this cover?</h2>
-        <p className="question-hint">{matchReason(t.mark?.evidence, options, exact, t.amount)}</p>
+        <p className="question-hint">
+          {sample
+            ? "Both families’ dues add up to 105.00. Read the sample reply, then choose the family it names."
+            : matchReason(t.mark?.evidence, options, exact, t.amount)}
+        </p>
         {sample && (
           <div className="sample-clue">
             <span><strong>{q.unclearTransfers} linked transfers</strong> · {plural(q.settlesAtLeast, "member")} affected</span>
@@ -85,6 +90,13 @@ export function LatestAnswer({ previous }: { previous?: BoardContext["data"] }) 
     return match ? [{ row, match }] : [];
   });
   const changes = before?.members.filter((m) => m.mark?.label !== ctx.member.get(m._id)?.mark?.label) ?? [];
+  // Only offer drafts for members whose status this answer changed. The
+  // statement also withholds unclear balances and unmatched short payments.
+  const reminders = ctx.statement.allowReminders ? changes.flatMap(({ _id }) => {
+    const member = ctx.member.get(_id);
+    const balance = ctx.statement.balances.get(_id);
+    return member && balance !== undefined && balance > 0 ? [{ member, balance }] : [];
+  }) : [];
   return (
     <section className="saved-match rise" aria-label="Latest answer">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -98,6 +110,14 @@ export function LatestAnswer({ previous }: { previous?: BoardContext["data"] }) 
           <span>Transfers needing a question</span>
           <strong className="num">{open.length} <span aria-hidden="true">→</span><span className="sr-only">down to</span> {remaining}</strong>
         </div>
+      )}
+      {reminders.length > 0 && (
+        <section className="answer-reminders" aria-label="Balances from this answer">
+          <h4 className="kicker">Still owed after this answer</h4>
+          {reminders.map(({ member, balance }) => (
+            <Reminder key={`${member._id}-${data.batch.version}-${balance}`} member={member} balance={balance} showName />
+          ))}
+        </section>
       )}
       {placed.length > 0 && (
         <details open={placed.length <= 5} className="placed-list">
@@ -121,7 +141,7 @@ export function LatestAnswer({ previous }: { previous?: BoardContext["data"] }) 
               return current && m.mark && (
                 <li key={m._id} className="flex flex-wrap justify-between gap-x-2 py-1.5">
                   <span>{m.name}</span>
-                  <span className="text-soft">{MEMBER[m.mark.label].text} → <strong className="text-ink">{MEMBER[current.label].text}{current.label === "unpaid" && ` · ${money(m.due)} due`}</strong></span>
+                  <span className="text-soft">{MEMBER[m.mark.label].text} → <strong className="text-ink">{MEMBER[current.label].text}{current.label === "unpaid" && ctx.statement.balances.has(m._id) && ` · ${money(m.due)} due`}</strong></span>
                 </li>
               );
             })}
