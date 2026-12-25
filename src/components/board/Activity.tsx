@@ -15,7 +15,7 @@ export function Activity() {
       <p className="mt-1 text-sm leading-relaxed text-soft">
         {!data.answers.length
           ? "No answers yet. When you give one, you’ll see who answered, when and what they decided."
-          : "Undo recalculates the batch. The original answer stays here, and saved reports stay as they were."}
+          : "Undo removes the decision, keeps the bank entry and updates the balances. Saved reports stay the same."}
       </p>
       {data.answers.length > 0 && (
         <ol className="mt-5">

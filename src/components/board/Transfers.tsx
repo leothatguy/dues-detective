@@ -52,7 +52,7 @@ export function Transfers({ initialFilter = "all" }: { initialFilter?: Filter })
         <input type="search" className="records-field" aria-label="Search transfers by reference, sender, date or amount"
           placeholder="Search transfers" value={query} onChange={(e) => { setQuery(e.target.value); setOpen(null); }} />
         <select className="records-field" aria-label="Sort transfers" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="file">File order</option>
+          <option value="file">Entry order</option>
           <option value="amount">Highest amount</option>
           <option value="reference">Reference (A to Z)</option>
         </select>
@@ -60,7 +60,7 @@ export function Transfers({ initialFilter = "all" }: { initialFilter?: Filter })
       <Pills<Filter> value={filter} onChange={(id) => { setFilter(id); setOpen(null); }}
         items={filters.map((id) => ({ id, label: id === "all" ? "All" : TRANSFER[id].text, count: counts[id] ?? 0 }))} />
       <p role="status" className={rows.length ? "sr-only" : "py-8 text-sm text-soft"}>
-        {!transfers.length ? "No payments recorded yet. Choose Add payment to record the first one." : rows.length ? plural(rows.length, "transfer") : query.trim() || filter === "all"
+        {!transfers.length ? "No payments recorded yet. Choose Record payment to record the first one." : rows.length ? plural(rows.length, "transfer") : query.trim() || filter === "all"
           ? "No transfers match. Try another search or filter."
           : "No transfers with this label. Choose All to see the full list."}
       </p>

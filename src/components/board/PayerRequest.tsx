@@ -72,7 +72,7 @@ export function PayerRequest({ transfer, asking, onClose, onAddNote }: Props) {
       <p className="kicker">{stale ? `Earlier reply · Version ${current.batchVersion}` : "Reply received"} · Unverified</p>
       <blockquote className="my-2 text-base font-medium"><bdi>{current.reply}</bdi></blockquote>
       <p className="text-soft">{stale
-        ? "The batch has changed since this reply. Check the current payment before acting."
+        ? "This period has changed since this reply. Check the current payment before acting."
         : "Anyone with the link could reply. Verify the details, then choose a match above and confirm it yourself."}</p>
       {onAddNote && !stale && (
         <Button className="mt-2" size="sm" disabled={busy} onClick={() => onAddNote("Unverified payer reply · " + current.reply)}>
@@ -94,12 +94,12 @@ export function PayerRequest({ transfer, asking, onClose, onAddNote }: Props) {
               <div className="mt-4 border-t border-rule pt-4">
                 <h4 className="font-semibold">{active ? "Waiting for a reply" : "Get a private reply here"}</h4>
                 <p className="mt-1 text-soft">{active
-                  ? `One reply, no account needed. Expires ${when.format(current.expiresAt)} or when the batch changes.`
+                  ? `One reply, no account needed. Expires ${when.format(current.expiresAt)} or when the period changes.`
                   : "Share a one-use link directly with the payer. Their reply appears here for you to check. No sign-in needed."}</p>
                 {active && !url && <p className="mt-2">The link is open. To copy it again, replace it. The old link will close.</p>}
                 {current && !active && <p className="mt-2 text-amber">{current.reply
                   ? "Creating a new link will replace the earlier reply."
-                  : stale ? "The batch changed and the old link closed." : "The previous link expired."}</p>}
+                  : stale ? "The period changed and the old link closed." : "The previous link expired."}</p>}
                 <ButtonRow className="mt-3">
                   {url ? (
                     <>
