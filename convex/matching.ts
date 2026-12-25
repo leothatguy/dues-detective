@@ -644,7 +644,7 @@ function explain(
   transfers: Transfer[], members: Member[], cands: Candidates[],
   tOut: TransferResult[], mOut: MemberResult[], names: Names,
 ): void {
-  const payers = members.map(() => [] as { t: number; part: boolean }[]);
+  const payers = members.map(() => [] as { t: number; sharedPart: boolean }[]);
   const misfit = new Map<number, number>(); // member -> a transfer that names them but does not fit
   cands.forEach((c, ti) => { if (tOut[ti].label === "fitsNoOne") c.named.forEach((mi) => misfit.set(mi, ti)); });
   const people = (o: Opt) => names.list(o.m);
@@ -653,7 +653,7 @@ function explain(
   tOut.forEach((out, ti) => {
     const t = transfers[ti], c = cands[ti];
     const open = c.options.filter((_, j) => out.options[j].possible !== false);
-    open.forEach((o) => o.m.forEach((mi) => payers[mi].push({ t: ti, part: o.part })));
+    open.forEach((o) => o.m.forEach((mi) => payers[mi].push({ t: ti, sharedPart: o.part && o.m.length > 1 })));
     const basis =
       c.evidence === "code" ? "The reference gives the member code"
       : c.evidence === "fullName" ? "The reference gives the full name"
@@ -676,7 +676,9 @@ function explain(
         break;
       case "placed": {
         const o = open[0];
-        const amount = o.part ? `Part payment for ${people(o)}: ${money(t.amount)} of ${money(members[o.m[0]].due)}.` : "";
+        const amount = o.part
+          ? `Part payment of ${money(t.amount)} towards ${money(o.m.reduce((sum, i) => sum + members[i].due, 0))} due for ${people(o)}.`
+          : "";
         out.why = c.options.filter((x) => !x.notDues).length === 1
           ? (c.evidence === "none" ? `${basis}, but only ${people(o)} owes exactly ${money(t.amount)}.`
             : c.evidence === "answer" ? `You confirmed this is for ${people(o)}.`
@@ -707,8 +709,9 @@ function explain(
       case "paid":
       case "partPaid":
         out.paidBy = from.length === 1 ? transfers[from[0]].id : null;
-        out.why = out.label === "partPaid"
-          ? `Part paid by ${which}: less than the ${money(m.due)} owed.`
+        out.why = payers[mi].some((p) => p.sharedPart)
+          ? `The shared payment falls short of the combined dues. This member’s share is unknown.`
+          : out.label === "partPaid" ? `Part paid by ${which}, less than the ${money(m.due)} owed.`
           : from.length === 1 ? `Paid by ${which}.` : `Paid in every valid matching, by ${which}.`;
         break;
       case "unpaid":

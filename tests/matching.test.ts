@@ -159,6 +159,15 @@ describe("worked examples", () => {
   ];
   const on: Assumptions = { everyTransferIsDues: true, paidInFull: true };
 
+  it("explains a short family payment against the combined dues without guessing individual shares", () => {
+    const sol = solve({
+      members, transfers: [{ ...transfers[0], amount: 6000 }], assumptions: on,
+      answers: [{ kind: "confirm", transferId: "t1", memberIds: ["sadeO", "kemiO", "tundeO"] }],
+    });
+    expect(sol.transfers[0].why).toContain("60.00 towards 105.00");
+    for (const member of sol.members.slice(2, 5)) expect(member.why).toContain("share is unknown");
+  });
+
   it("finds exactly two ledgers that differ on three members, and one question settles all four transfers", () => {
     const sol = solve({ members, transfers, assumptions: on });
     expect(sol.groups).toHaveLength(1);
