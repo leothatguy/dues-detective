@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { households } from "../../lib/households";
 import { money, plural } from "../../lib/format";
 import { Reminder } from "./Reminder";
 import { MEMBER } from "../../lib/labels";
@@ -14,10 +15,16 @@ export function Members() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("file");
+  const [household, setHousehold] = useState("");
+  const families = useMemo(() => households(data.members, balances), [data.members, balances]);
+  const selected = families.find((family) => family.key === household);
+  const scope = selected?.members ?? data.members;
 
-  const { rows, counts } = useMemo(() => {
+  const { rows, counts, choices } = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const matches = data.members.filter((m) => !needle || `${m.name} ${m.code} ${m.household}`.toLowerCase().includes(needle));
+    const found = (m: MemberRow) => !needle || `${m.name} ${m.code} ${m.household}`.toLowerCase().includes(needle);
+    const matches = scope.filter(found);
+    const choices = families.filter((family) => family === selected || family.members.some(found));
     const counts = { all: matches.length, undecided: 0, unpaid: 0, paid: 0, partPaid: 0, remind: 0 };
     const status = (m: MemberRow) => labels.get(m._id) ?? "undecided";
     const eligible = (m: MemberRow) => allowReminders && (balances.get(m._id) ?? 0) > 0;
@@ -28,20 +35,46 @@ export function Members() {
     const rows = matches.filter((m) => filter === "remind" ? eligible(m) : filter === "all" || status(m) === filter);
     if (sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
     if (sort === "due") rows.sort((a, b) => b.due - a.due);
-    return { rows, counts };
-  }, [data.members, query, filter, sort, allowReminders, balances, labels]);
+    return { rows, counts, choices };
+  }, [scope, families, selected, query, filter, sort, allowReminders, balances, labels]);
 
   return (
     <section className="records" aria-label="Member register">
       <div className="records-tools">
         <input type="search" className="records-field" aria-label="Search members by name, code or household"
           placeholder="Search name, code or household" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {families.length > 0 && (
+          <select className="records-field" aria-label="Filter by household" value={selected?.key ?? ""}
+            onChange={(event) => setHousehold(event.target.value)}>
+            <option value="">All households</option>
+            {choices.map((family) => <option key={family.key} value={family.key}>{family.name}</option>)}
+          </select>
+        )}
         <select className="records-field" aria-label="Sort members" value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="file">File order</option>
           <option value="name">Name (A to Z)</option>
           <option value="due">Highest dues</option>
         </select>
       </div>
+      {selected && (
+        <section className="surface mb-4 p-4 text-sm" aria-label="Household summary" aria-live="polite">
+          <div className="flex flex-wrap items-baseline justify-between gap-1">
+            <h3 className="text-base font-semibold">{selected.name}</h3>
+            <p className="font-medium">{selected.paid} of {selected.members.length} paid</p>
+          </div>
+          <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-2">
+            <div><dt className="text-soft">{selected.reviewing ? "Confirmed collected" : "Collected"}</dt><dd className="num text-base">{money(selected.collected)}</dd></div>
+            <div><dt className="text-soft">{selected.reviewing ? "Confirmed outstanding" : "Outstanding"}</dt><dd className="num text-base">{money(selected.outstanding)}</dd></div>
+            {selected.reviewing > 0 && (
+              <div className="text-amber"><dt>Dues under review</dt><dd className="num text-base">{money(selected.reviewing)}</dd></div>
+            )}
+          </dl>
+          {selected.reviewing > 0 && (
+            <p className="mt-2 text-xs text-soft">Dues under review stay separate until each person’s balance is clear.</p>
+          )}
+          {(filter !== "all" || query.trim()) && <p className="mt-2 text-xs text-soft">Totals include everyone in this household.</p>}
+        </section>
+      )}
       <Pills value={filter} onChange={setFilter} items={(Object.keys(filters) as Filter[]).map((id) => ({ id, label: filters[id], count: counts[id] }))} />
       {filter === "remind" && (
         <p className="mt-3 text-sm text-soft">
