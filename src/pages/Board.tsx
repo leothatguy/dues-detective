@@ -4,7 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { reportSnapshot } from "../../shared/collections";
-import { BatchUpdates } from "../components/board/BatchUpdates";
+import { periodPath, type PeriodTarget, type PeriodView as Tab } from "../lib/periodRoute";
+import { periodProgress } from "../lib/periodProgress";
+import { OpenBalances } from "../components/board/OpenBalances";
+import { PeriodTools } from "../components/board/PeriodTools";
+import { BatchUpdates, type Edit, type SavedChange } from "../components/board/BatchUpdates";
 import { Activity } from "../components/board/Activity";
 import { Board, useBoard, type BoardContext, type BoardData } from "../components/board/context";
 import { Tabs } from "../components/board/Controls";
@@ -23,7 +27,7 @@ import { go } from "../lib/router";
 import { useSession } from "../lib/useSession";
 import "./Board.css";
 
-type Tab = "review" | "transfers" | "members" | "ledgers" | "report" | "activity";
+type PrimaryTab = Exclude<Tab, "activity" | "ledgers">;
 type Exception = "fitsNoOne" | "conflict";
 
 /** Reopen the visitor's private demo. Strict Mode may run the effect twice. */
@@ -61,14 +65,19 @@ export function DemoPage() {
   return <BoardPage key={demo.batchId} {...demo} data={data} onRestart={() => open(true)} />;
 }
 
-export function BoardPage({ batchId, token, onRestart, data }: {
+export function BoardPage({ batchId, token, onRestart, data, target }: {
+  target?: PeriodTarget;
   batchId: Id<"batches">; token?: string; onRestart?: () => void; data: BoardData | null | undefined;
 }) {
   const session = useSession();
   const give = useMutation(api.answers.give);
   const undoAnswer = useMutation(api.answers.undo);
   const remove = useMutation(api.batches.remove);
-  const [tab, setTab] = useState<Tab>("review");
+  const [demoTab, setDemoTab] = useState<Tab>("review");
+  const tab = target?.view ?? demoTab;
+  const [editing, setEditing] = useState<Edit>();
+  const edit = target?.form ? { kind: target.form } as Edit : editing;
+  const [memberView, setMemberView] = useState<{ household?: string; owing?: boolean; key: number }>({ key: 0 });
   const [filter, setFilter] = useState<Exception>();
   const [details, setDetails] = useState(false);
   const [pending, setPending] = useState(false);
@@ -98,14 +107,14 @@ export function BoardPage({ batchId, token, onRestart, data }: {
     const run = (work: () => Promise<number>, undo = false) => withWrite(async () => {
       try {
         await work();
-        setMessage(undo ? "Answer undone. The batch has been checked again." : "Answer saved.");
+        setMessage(undo ? "Answer undone. Balances updated." : "Answer saved.");
         if (panel.current?.dataset.view === "review") {
           panel.current.focus({ preventScroll: true });
           if (panel.current.getBoundingClientRect().top < 65) panel.current.scrollIntoView({ block: "start" });
         }
       } catch (e) {
         setError(e instanceof ConvexError && typeof e.data === "string" ? e.data
-          : "The change could not be saved. Check your connection and the current batch, then try again.");
+          : "The change could not be saved. Check your connection and the current period, then try again.");
       }
     });
     return {
@@ -117,36 +126,59 @@ export function BoardPage({ batchId, token, onRestart, data }: {
     };
   }, [data, statement, token, pending, batchId, give, undoAnswer, withWrite]);
 
-  if (data === undefined || (data === null && session.loading)) return <Loading text="Opening the batch…" />;
-  if (!data) {
-    return <Notice title="This batch is unavailable" body="It may have been deleted or belong to a different account. Demo copies expire after 24 hours."
+  if (data === undefined || (data === null && session.loading)) return <Loading text="Opening dues…" />;
+  if (!data || !statement) {
+    return <Notice title="This period is unavailable" body="It may have been deleted or belong to a different account. Demo copies expire after 24 hours."
       action={<Button kind="primary" onClick={onRestart ?? (() => go(session.signedIn ? "/groups" : "/demo"))}>
         {onRestart ? "Start a new demo" : session.signedIn ? "My groups" : "Open the demo"}
       </Button>} />;
   }
 
   const discard = async () => {
-    if (writing.current || !window.confirm("Delete this batch, its member list, reports and answers? This cannot be undone.")) return;
+    if (writing.current || !window.confirm(`Delete ${data.batch.period} for ${data.orgName}, including members, payments, reports and decisions? This cannot be undone.`)) return;
     await withWrite(async () => {
       try {
         await remove({ batchId });
         go("/groups");
       } catch {
-        setError("Could not delete the batch. Check your connection and try again.");
+        setError("Could not delete the period. Check your connection and try again.");
       }
     });
   };
 
-  const changeView = (next: Tab, initialFilter?: Exception) => {
+  const navigate = (next: Tab, replace = false) => {
+    if (target) go(periodPath(batchId, next), { replace, keepScroll: true });
+    else setDemoTab(next);
+  };
+  const changeView = (next: Tab, initialFilter?: Exception, owing = false) => {
     if (next === tab) return;
     setFilter(initialFilter);
+    setMemberView((prev) => ({ key: prev.key + 1, owing }));
     setDetails(false);
-    setTab(next);
+    navigate(next);
     setMessage("");
     setError("");
-    document.getElementById(`tab-${next}`)?.focus({ preventScroll: true });
+    (document.getElementById(`tab-${next}`) ?? panel.current)?.focus({ preventScroll: true });
     if (tabs.current && tabs.current.getBoundingClientRect().top < 65) tabs.current.scrollIntoView({ block: "start" });
   };
+  const closeForm = () => {
+    setEditing(undefined);
+    if (target?.form) navigate(tab, true);
+  };
+  const saved = (result: SavedChange) => {
+    setEditing(undefined);
+    setDetails(false);
+    setFilter(undefined);
+    setMemberView((prev) => ({ key: prev.key + 1, household: result.household }));
+    navigate(result.view, !!target?.form);
+    setMessage(result.message);
+    requestAnimationFrame(() => {
+      panel.current?.focus({ preventScroll: true });
+      if (tabs.current && tabs.current.getBoundingClientRect().top < 65) tabs.current.scrollIntoView({ block: "start" });
+    });
+  };
+  const secondary = tab === "activity" || tab === "ledgers";
+  const primary: PrimaryTab = secondary ? "review" : tab;
   const { batch, transfers, members } = data;
   const disputed = data.run?.batchVersion === batch.version && data.run.status === "disagreed";
   return (
@@ -154,48 +186,48 @@ export function BoardPage({ batchId, token, onRestart, data }: {
       <div className="workspace-frame board-page">
         <header className="board-heading">
           <div className="batch-meta">
-            <span className="kicker">{data.isDemo ? "Demo batch" : "Dues batch"}</span>
-            <span>{batch.period}</span>
-            {!data.isDemo && batch.name && batch.name !== data.orgName && <span className="mobile-group">{data.orgName}</span>}
-            {data.isDemo && <span className="hidden sm:inline">Fictional club · Private copy</span>}
+            <span className="kicker">{data.isDemo ? "Demo" : data.orgName}</span>
+            {data.isDemo ? <span>{batch.period} · Fictional club</span>
+              : <span>Opened {new Date(batch._creationTime).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>}
           </div>
-          <h1>{batch.name || data.orgName}</h1>
+          <h1>{data.isDemo ? batch.name : batch.period || batch.name}</h1>
           <div className={data.isDemo ? "board-actions" : "board-actions period-actions"}>
-            {!data.isDemo && <BatchUpdates saved={(message) => {
-              changeView("review");
-              setMessage(message);
-            }} />}
+            {!data.isDemo && <>
+              <Button kind="primary" size="sm" disabled={pending} aria-haspopup="dialog" onClick={() => setEditing({ kind: "payment" })}>Record payment</Button>
+              <Button size="sm" disabled={pending} aria-haspopup="dialog" onClick={() => setEditing({ kind: "members" })}>Add members</Button>
+            </>}
             {onRestart && <Button size="sm" disabled={pending} onClick={() => {
               if ((!data.answers.length && !data.reports.length) || window.confirm("Start over with a fresh demo? This replaces your demo answers and reports.")) onRestart();
             }}>Start over</Button>}
-            {!data.isDemo && <Button size="sm" kind="danger" disabled={pending} onClick={() => void discard()}>Delete batch</Button>}
+            <PeriodTools open={changeView} remove={data.isDemo ? undefined : () => void discard()} />
           </div>
         </header>
+        {!data.isDemo && edit && <BatchUpdates edit={edit} close={closeForm} saved={saved} />}
         <div ref={tabs}>
-          <Tabs<Tab> value={tab} onChange={(id) => changeView(id)} items={[
+          <Tabs<PrimaryTab> value={primary} onChange={(id) => changeView(id)} items={[
             { id: "review", label: "Review" },
-            { id: "transfers", label: "Transfers", count: transfers.length },
             { id: "members", label: "Members", count: members.length },
-            { id: "ledgers", label: "Two ledgers" },
-            { id: "report", label: "Report", count: data.reports.length < 10 ? data.reports.length || undefined : undefined },
-            { id: "activity", label: "Activity", count: data.answers.length || undefined },
+            { id: "transfers", label: "Payments", count: transfers.length },
+            { id: "report", label: "Report" },
           ]} />
         </div>
         <button className="summary-toggle" aria-expanded={details} aria-controls="batch-details" onClick={() => setDetails(!details)}>
           <span className="text-left">
-            {plural(transfers.length, "transfer")} · {plural(members.length, "member")}
+            {statement.progress.paid} of {members.length} paid · {money(statement.progress.collected)} collected
             {!details && <CompactCheck />}
           </span>
-          <strong>{details ? "Hide details −" : "Batch details +"}</strong>
+          <strong>{details ? "Hide details −" : "Details +"}</strong>
         </button>
         {error && <div role="alert" className="save-error">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
         {disputed && <p role="alert" className="mt-3 font-medium text-brick">The two checks disagree. Review the affected payments before sending reminders.</p>}
         <div className="board-layout">
-          <div ref={panel} id="batch-panel" role="tabpanel" tabIndex={-1} aria-labelledby={`tab-${tab}`} data-view={tab}>
+          <div ref={panel} id="batch-panel" role="tabpanel" tabIndex={-1} aria-labelledby={`tab-${primary}`} data-view={tab}>
             <div role="status" className={tab === "review" && message === "Answer saved." ? "sr-only" : "text-sm font-medium text-pine empty:hidden mb-3"}>{message}</div>
-            {tab === "review" && <Review disputed={disputed} changeView={changeView} />}
+            {secondary && <Button className="mt-4" kind="link" size="sm" onClick={() => changeView("review")}>← Back to review</Button>}
+            {tab === "review" && <Review disputed={disputed} changeView={changeView} edit={setEditing} />}
             {tab === "transfers" && <Transfers initialFilter={filter} />}
-            {tab === "members" && <Members />}
+            {tab === "members" && <Members key={memberView.key} initialHousehold={memberView.household} owing={memberView.owing}
+              onPay={data.isDemo ? undefined : setEditing} />}
             {tab === "ledgers" && <Ledgers />}
             {tab === "report" && <Report />}
             {tab === "activity" && <Activity />}
@@ -210,17 +242,19 @@ export function BoardPage({ batchId, token, onRestart, data }: {
   );
 }
 
-function Review({ disputed, changeView }: {
+function Review({ disputed, changeView, edit }: {
+  edit: (action: Edit) => void;
   disputed: boolean;
-  changeView: (next: Tab, filter?: Exception) => void;
+  changeView: (next: Tab, filter?: Exception, owing?: boolean) => void;
 }) {
-  const { data: { batch, transfers }, transfer } = useBoard();
-  if (batch.solvedVersion !== batch.version) return <Loading text="Checking the updated batch…" />;
+  const { data: { batch, transfers, answers }, transfer, statement } = useBoard();
+  if (batch.solvedVersion !== batch.version) return <Loading text="Checking payments…" />;
 
   const q = batch.question;
   const options = q ? reviewOptions(q, transfer.get(q.transferId)?.mark ?? null) : [];
   const incomplete = disputed || !batch.complete || transfers.some((t) => t.mark?.label === "needsQuestion");
   const exceptions = transfers.filter((t) => t.mark?.label === "fitsNoOne" || t.mark?.label === "conflict");
+  const status = periodProgress(statement.progress, transfers.length, incomplete);
   const showSummary = !options.length && (incomplete || !exceptions.length);
   // Clear the staged selection if a second check removes or reorders the options.
   const key = [batch.version, q?.transferId, ...options.map(choiceKey)].join("|");
@@ -232,17 +266,20 @@ function Review({ disputed, changeView }: {
       {showSummary && (
         <section className="review-end">
           <div>
-            <h2>{!transfers.length ? "Ready for the first payment" : incomplete ? "Some matches still need review" : "Nothing left to ask"}</h2>
-            <p className="mt-1 text-sm text-soft">{!transfers.length
-              ? "Choose Add payment when money comes in. You can also add members during this period."
-              : incomplete ? "Check the transfers and assumptions before relying on these results."
-              : "You can save a report of the current member statuses."}</p>
+            <h2>{status.title}</h2>
+            <p className="mt-1 text-sm text-soft">{status.detail}</p>
           </div>
-          {incomplete && <Button onClick={() => changeView("transfers")}>Review transfers</Button>}
+          {status.action === "payments" && <Button onClick={() => changeView("transfers")}>Check payments</Button>}
+          {status.action === "owing" && <Button onClick={() => changeView("members", undefined, true)}>See who owes</Button>}
+          {status.action === "members" && <Button onClick={() => changeView("members")}>View members</Button>}
+          {status.action === "report" && <Button onClick={() => changeView("report")}>View report</Button>}
         </section>
       )}
+      {showSummary && !batch.demoSessionId && (status.action === "members" || status.action === "owing") && (
+        <OpenBalances onPay={(m) => edit({ kind: "payment", memberId: m._id })} />
+      )}
       {exceptions.length > 0 && <Exceptions rows={exceptions} onInspect={(label) => changeView("transfers", label)} />}
-      {!options.length && <Button onClick={() => changeView("report")}>View report</Button>}
+      {answers.length > 0 && <Button kind="link" size="sm" onClick={() => changeView("activity")}>View activity &amp; undo →</Button>}
       {batch.demoSessionId && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-rule py-5">
           <div><h3 className="font-semibold">What if three more people pay later?</h3>
@@ -255,37 +292,25 @@ function Review({ disputed, changeView }: {
 }
 
 function Summary() {
-  const { data: { members, transfers }, statement: { totals } } = useBoard();
-  const count = (label: string) => transfers.filter((t) => t.mark?.label === label).length;
-  const stats = [
-    ["Placed", count("placed"), "bg-cobalt"],
-    ["Does not matter", count("doesNotMatter"), "bg-rule-strong"],
-    ["Needs a question", count("needsQuestion"), "bg-amber"],
-    ["Fits no one", count("fitsNoOne"), "bg-brick"],
-    ["Conflict", count("conflict"), "bg-brick"],
-    ["Not dues", count("notDues"), "bg-slate"],
-  ] as const;
+  const { data: { members }, statement: { progress: t } } = useBoard();
   return (
     <section className="batch-stats">
-      <h2 className="flex items-baseline justify-between gap-2 font-semibold">Transfers<span className="num text-sm">{transfers.length}</span></h2>
-      <div aria-hidden="true" className="my-4 flex h-2 gap-px overflow-hidden rounded-sm">
-        {stats.map(([label, n, color]) => n > 0 && <span key={label} className={color} style={{ flexGrow: n }} />)}
+      <h2 className="font-semibold">Collection progress</h2>
+      <p className="mt-2 text-sm text-soft"><strong className="text-ink">{t.paid} of {members.length}</strong> paid in full</p>
+      <div aria-hidden="true" className="my-4 flex h-2 overflow-hidden rounded-full">
+        <span className="bg-cobalt" style={{ flexGrow: t.collected }} />
+        <span className="bg-rule-strong" style={{ flexGrow: t.outstanding }} />
+        <span className="bg-amber" style={{ flexGrow: t.unresolved }} />
       </div>
       <dl>
-        {stats.map(([label, n, color], i) => (n > 0 || i < 4) && (
-          <div key={label} className="flex items-center gap-2 py-1 text-sm">
-            <span className={`size-2 shrink-0 rounded-sm ${color}`} aria-hidden="true" />
-            <dt className="flex-1 text-soft">{label}</dt>
-            <dd className="num font-medium">{n}</dd>
+        {([["Collected", t.collected], ["Outstanding", t.outstanding], ["Under review", t.unresolved], ["Total dues", t.due]] as const).map(([label, n]) => (
+          <div key={label} className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm last:mt-2 last:border-t last:border-rule last:pt-3">
+            <dt className="text-soft">{label}</dt>
+            <dd className="num font-medium">{money(n)}</dd>
           </div>
         ))}
       </dl>
-      <div className="perforation my-4" />
-      <h3 className="flex items-baseline justify-between gap-2 font-semibold">Members<span className="num text-sm">{members.length}</span></h3>
-      <p className="mt-2 text-sm leading-relaxed text-soft">
-        <span>{totals.paid} paid for certain</span> · {totals.partPaid > 0 && <>{totals.partPaid} part paid · </>}
-        <span>{totals.undecided} undecided</span> · {totals.unpaid} not paid
-      </p>
+      {t.reviewing > 0 && <p className="mt-3 text-sm text-amber">Check {plural(t.reviewing, "balance")} before following up.</p>}
     </section>
   );
 }
@@ -302,7 +327,7 @@ function Exceptions({ rows: exceptions, onInspect }: { rows: BoardData["transfer
           <button key={label} onClick={() => onInspect(label)}>
             <span>{first.reference || "Blank reference"} · {shortDate(first.date)} · <span className="num">{money(first.amount)}</span>
               {rows.length > 1 && ` and ${rows.length - 1} more`}</span>
-            <strong>{label === "fitsNoOne" ? "Fits no one" : "Conflict"} →</strong>
+            <strong>{label === "fitsNoOne" ? "Check amount or name" : "Check overlap"} →</strong>
             {rows.length === 1 && first.mark?.why && <span className="basis-full text-sm">{first.mark.why}</span>}
           </button>
         );

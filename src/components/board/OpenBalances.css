@@ -1,0 +1,17 @@
+.open-balances { container: owing / inline-size; padding: .25rem clamp(.875rem, 2vw, 1.45rem); overflow-wrap: anywhere; }
+.open-heading { display: flex; gap: .35rem; align-items: baseline; justify-content: space-between; flex-wrap: wrap; padding-block: .95rem; border-bottom: 1px dashed var(--color-rule-strong); }
+.open-heading h3 { font-size: 1.075rem; letter-spacing: -.035em; font-weight: 625; }
+.open-heading .num { font-size: .8125rem; color: var(--color-soft); }
+.open-balances input { display: block; width: 100%; margin-top: 1rem; padding: .625rem .75rem; border: 1px solid var(--color-rule-strong); border-radius: .625rem; }
+.open-balances li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(35%) auto; gap: .4rem 1.5rem; align-items: center; padding-block: .8rem; font-size: .9175rem; }
+.open-balances li + li { border-top: 1px solid var(--color-rule); }
+.open-balances li .num { text-align: right; font-size: .9375rem; }
+@container owing (width < 24rem) {
+  .open-balances li { column-gap: .55rem; font-size: .875rem; }
+  .open-balances li .num { font-size: .85rem; }
+}
+@container owing (width < 15rem) {
+  .open-balances li { grid-template-columns: 1fr auto; }
+  .open-balances li div { grid-column: 1 / -1; }
+  .open-balances li .num { text-align: left; }
+}

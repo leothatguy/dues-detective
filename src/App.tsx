@@ -5,6 +5,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import { Navigation } from "./components/Navigation";
 import { Button, Mark } from "./components/ui";
 import { GroupsPending } from "./components/GroupsPending";
+import { periodRoute, type PeriodTarget } from "./lib/periodRoute";
 import { usePath } from "./lib/router";
 import { useGroups } from "./lib/useGroups";
 import { useSession } from "./lib/useSession";
@@ -28,14 +29,14 @@ export function ReplyPage() {
 export default function App() {
   const path = usePath();
   const groups = useGroups(path === "/groups");
-  const batch = /^\/b\/([a-z0-9]+)$/.exec(path)?.[1];
+  const batch = periodRoute(path);
   const org = /^\/new\/([a-z0-9]+)$/.exec(path)?.[1];
 
-  const title = path === "/demo" ? "Demo batch" : batch ? "Review batch" : org ? "New batch"
+  const title = path === "/demo" ? "Demo" : batch ? "Dues period" : org ? "New dues period"
     : path === "/challenge" ? "Matching challenge" : path === "/groups" ? "My groups" : "Who paid for whom?";
   useEffect(() => { document.title = `Dues Detective | ${title}`; }, [title]);
 
-  if (batch) return <ReviewBatch key={batch} batchId={batch as Id<"batches">} />;
+  if (batch) return <ReviewBatch key={batch.id} target={batch} batchId={batch.id as Id<"batches">} />;
   if (org) return <NewBatch key={org} orgId={org as Id<"orgs">} />;
   if (path === "/demo") return <Workspace><DemoPage /></Workspace>;
   if (path === "/challenge") return <Workspace><Challenge /></Workspace>;
@@ -50,9 +51,9 @@ function NewBatch({ orgId }: { orgId: Id<"orgs"> }) {
   return <Workspace group={org?.name}><Upload org={org} /></Workspace>;
 }
 
-function ReviewBatch({ batchId }: { batchId: Id<"batches"> }) {
+function ReviewBatch({ batchId, target }: { batchId: Id<"batches">; target: PeriodTarget }) {
   const data = useQuery(api.batches.board, { batchId });
-  return <Workspace group={data?.orgName}><BoardPage batchId={batchId} data={data} /></Workspace>;
+  return <Workspace group={data?.orgName}><BoardPage batchId={batchId} target={target} data={data} /></Workspace>;
 }
 
 function Workspace({ group, fallback, children }: { group?: string; fallback?: ReactNode; children: ReactNode }) {

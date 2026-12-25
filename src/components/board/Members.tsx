@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { households } from "../../lib/households";
 import { money, plural } from "../../lib/format";
+import { Button } from "../ui";
+import type { Edit } from "./BatchUpdates";
 import { Reminder } from "./Reminder";
 import { MEMBER } from "../../lib/labels";
 import { Pills } from "./Controls";
@@ -10,13 +12,15 @@ import "./Registers.css";
 const filters = { all: "All", undecided: "Undecided", unpaid: "Not paid", partPaid: "Part paid", paid: "Paid", remind: "Reminders" };
 type Filter = keyof typeof filters;
 
-export function Members() {
-  const { data, statement: { balances, allowReminders, labels, reviewIds } } = useBoard();
-  const [filter, setFilter] = useState<Filter>("all");
+export function Members({ initialHousehold, owing, onPay }: {
+  initialHousehold?: string; owing?: boolean; onPay?: (edit: Edit) => void;
+} = {}) {
+  const { data, busy, statement: { balances, allowReminders, labels, reviewIds } } = useBoard();
+  const [filter, setFilter] = useState<Filter>(owing ? "remind" : "all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("file");
-  const [household, setHousehold] = useState("");
   const families = useMemo(() => households(data.members, balances), [data.members, balances]);
+  const [household, setHousehold] = useState(() => families.find((g) => g.name === initialHousehold)?.key ?? "");
   const selected = families.find((family) => family.key === household);
   const scope = selected?.members ?? data.members;
 
@@ -51,7 +55,7 @@ export function Members() {
           </select>
         )}
         <select className="records-field" aria-label="Sort members" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="file">File order</option>
+          <option value="file">List order</option>
           <option value="name">Name (A to Z)</option>
           <option value="due">Highest dues</option>
         </select>
@@ -62,6 +66,8 @@ export function Members() {
             <h3 className="text-base font-semibold">{selected.name}</h3>
             <p className="font-medium">{selected.paid} of {selected.members.length} paid</p>
           </div>
+          {onPay && selected.outstanding > 0 && <Button kind="link" size="sm" className="mt-1" disabled={busy}
+            onClick={() => onPay({ kind: "payment", household: selected.name })}>Record family payment</Button>}
           <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-2">
             <div><dt className="text-soft">{selected.reviewing ? "Confirmed collected" : "Collected"}</dt><dd className="num text-base">{money(selected.collected)}</dd></div>
             <div><dt className="text-soft">{selected.reviewing ? "Confirmed outstanding" : "Outstanding"}</dt><dd className="num text-base">{money(selected.outstanding)}</dd></div>
@@ -79,7 +85,7 @@ export function Members() {
       {filter === "remind" && (
         <p className="mt-3 text-sm text-soft">
           {allowReminders ? "Only members with a clear balance appear here. Review each draft before sharing."
-            : "Reminders are paused until this batch has a complete, consistent check."}
+            : "Reminders are paused until all payments have been checked."}
         </p>
       )}
       <p role="status" className={rows.length ? "sr-only" : "py-8 text-sm text-soft"}>
@@ -99,14 +105,17 @@ export function Members() {
                     <span className="num">{m.code}</span>{m.household && ` · ${m.household}`}
                   </p>
                 </div>
-                <p className="text-right"><span className="num font-medium">{money(m.due)}</span> <span className="text-xs text-soft">due</span></p>
+                <p className="text-right"><span className="num font-medium">{money(m.due)}</span> <span className="text-xs text-soft">dues</span></p>
                 <div className="records-reason">
                   <span className="records-status" data-tone={label?.tone}>{label?.text ?? "Awaiting check"}</span>
-                  {m.mark && <p className="mt-0.5 text-soft">{m.mark.why}</p>}
+                  {m.mark && (balance === undefined
+                    ? <p className="mt-0.5 text-soft">{m.mark.why}</p>
+                    : <details><summary className="w-fit py-1 text-action">Why?</summary><p className="text-soft">{m.mark.why}</p></details>)}
                   {reviewIds.has(m._id) && <p className="mt-1 text-amber">Check unmatched transfers before requesting payment.</p>}
                 </div>
                 {allowReminders && balance !== undefined && balance > 0 && (
-                  <Reminder key={`${data.batch.version}-${balance}`} member={m} balance={balance} />
+                  <Reminder key={`${data.batch.version}-${balance}`} member={m} balance={balance}
+                    onPay={onPay && (() => onPay({ kind: "payment", memberId: m._id }))} />
                 )}
               </li>
             );

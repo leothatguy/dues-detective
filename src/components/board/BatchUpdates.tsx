@@ -9,45 +9,42 @@ import { Button, ButtonRow } from "../ui";
 import { useBoard } from "./context";
 import "./BatchUpdates.css";
 
-type Kind = "payment" | "members";
-type Changes = { version: number; close: () => void; saved: (message: string) => void };
+export type Edit = { kind: "members" } | { kind: "payment"; memberId?: Id<"members">; household?: string };
+export type SavedChange = { message: string; view: "review" | "members"; household?: string };
+type Changes = { version: number; close: () => void; saved: (change: SavedChange) => void };
 
 function show(dialog: HTMLDialogElement | null) {
   dialog?.showModal();
   return () => dialog?.close();
 }
 
-export function BatchUpdates({ saved }: Pick<Changes, "saved">) {
-  const { busy, data: { batch } } = useBoard();
-  const [form, setForm] = useState<{ kind: Kind; version: number }>();
-  const open = (kind: Kind) => setForm({ kind, version: batch.version });
-  const close = () => setForm(undefined);
-  const finish = (message: string) => { close(); saved(message); };
-  const payment = form?.kind === "payment";
+const created = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+export function BatchUpdates({ edit, saved, close }: Pick<Changes, "saved" | "close"> & { edit: Edit }) {
+  const { busy, data: { batch, orgName } } = useBoard();
+  // Keep the version shown when the form opened, even if another tab updates it.
+  const [version] = useState(batch.version);
   return (
-    <>
-      <Button kind="primary" size="sm" disabled={busy} aria-haspopup="dialog" onClick={() => open("payment")}>Add payment</Button>
-      <Button size="sm" disabled={busy} aria-haspopup="dialog" onClick={() => open("members")}>Add members</Button>
-      {form && (
-        <dialog className="batch-update" ref={show} aria-labelledby="edit-period" onCancel={(e) => {
-          e.preventDefault();
-          if (!busy) close();
-        }}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="kicker">{batch.period} · {batch.name}</p>
-            <Button size="sm" kind="ghost" disabled={busy} onClick={close}>Close</Button>
-          </div>
-          <h2 id="edit-period" className="text-2xl font-semibold tracking-tight">{payment ? "Add a payment" : "Add members"}</h2>
-          {payment ? <Payment version={form.version} close={close} saved={finish} />
-            : <Family version={form.version} close={close} saved={finish} />}
-        </dialog>
-      )}
-    </>
+    <dialog className="batch-update" ref={show} aria-labelledby="edit-period" onCancel={(e) => {
+      e.preventDefault();
+      if (!busy) close();
+    }}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="kicker">{batch.period} · {orgName || batch.name}</p>
+          <p className="mt-1 text-xs text-soft">Period opened {created.format(batch._creationTime)}</p>
+        </div>
+        <Button size="sm" kind="ghost" disabled={busy} onClick={close}>Close</Button>
+      </div>
+      <h2 id="edit-period" className="mt-3 text-2xl font-semibold tracking-tight">{edit.kind === "payment" ? "Record a payment" : "Add members"}</h2>
+      {edit.kind === "payment" ? <Payment version={version} close={close} saved={saved} edit={edit} />
+        : <Family version={version} close={close} saved={saved} />}
+    </dialog>
   );
 }
 
 function Form({ children, summary, label, save, disabled, close, version, saved }: Changes & {
-  children: ReactNode; summary: ReactNode; label: string; save: () => Promise<string>; disabled: boolean;
+  children: ReactNode; summary: ReactNode; label: string; save: () => Promise<SavedChange>; disabled: boolean;
 }) {
   const { data, busy, withWrite } = useBoard();
   const [error, setError] = useState("");
@@ -70,7 +67,7 @@ function Form({ children, summary, label, save, disabled, close, version, saved 
           {summary}
           <p className="mt-1 text-xs text-soft">We’ll recheck this period. Earlier reports stay as saved.</p>
         </div>
-        {(changed || error) && <p role="alert" className="my-3 text-brick">{changed ? "This batch changed. Close this form and check the latest entries first." : error}</p>}
+        {(changed || error) && <p role="alert" className="my-3 text-brick">{changed ? "This period changed. Close this form and check the latest entries first." : error}</p>}
         <ButtonRow className="mt-4">
           <Button kind="primary" type="submit" disabled={changed || disabled || busy}>{busy ? "Saving…" : label}</Button>
           <Button type="button" kind="ghost" onClick={close}>Cancel</Button>
@@ -85,15 +82,15 @@ function today() {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
 
-function Payment(props: Changes) {
+function Payment({ edit, ...props }: Changes & { edit: Extract<Edit, { kind: "payment" }> }) {
   const { data: { batch, members, transfers }, member, statement: { balances } } = useBoard();
   const add = useMutation(api.batches.addPayment);
   const [date, setDate] = useState(today);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => edit.memberId && balances.has(edit.memberId) ? (balances.get(edit.memberId)! / 100).toFixed(2) : "");
   const [sender, setSender] = useState("");
   const [reference, setReference] = useState("");
-  const [query, setQuery] = useState("");
-  const [ids, setIds] = useState<Id<"members">[]>([]);
+  const [query, setQuery] = useState(edit.household ?? "");
+  const [ids, setIds] = useState<Id<"members">[]>(edit.memberId ? [edit.memberId] : []);
   const [distinct, setDistinct] = useState("");
   const [confirmed, setConfirmed] = useState("");
   const amount = amountInCents(input);
@@ -108,7 +105,7 @@ function Payment(props: Changes) {
   const partial = selected.find((m) => m.mark?.label === "partPaid");
   const prior = partial && transfers.find((t) => t._id === partial.mark?.paidBy && t.mark?.evidence !== "answer");
   const warning = !input || !amount ? "" :
-    partial && (!balances.has(partial._id) || ids.length > 1) ? "Record instalments for one member at a time. Clarify any earlier split in Transfers first." :
+    partial && (!balances.has(partial._id) || ids.length > 1) ? "Record instalments for one member at a time. Check the earlier payment in Payments first." :
     ids.length > 1 && amount !== due ? "The payment must cover the selected members’ full balances." :
     ids.length && amount > due ? "The payment exceeds the selected balance. Check the amount or who it covers." : "";
   return (
@@ -116,28 +113,45 @@ function Payment(props: Changes) {
       disabled={!amount || !validDate(date) || !!warning || (duplicate && signature !== distinct) || (!!prior && prior._id !== confirmed)}
       save={async () => {
         await add({ batchId: batch._id, version: props.version, ...row, memberIds: ids, distinctPayment: duplicate && signature === distinct, confirmPrior: prior?._id });
-        return `${money(amount)} added to ${batch.period}. ${ids.length ? "Check the updated balances in Members." : "Review the matches below."}`;
+        const household = selected[0]?.household;
+        return {
+          message: `${money(amount)} recorded for ${batch.period}.`,
+          view: ids.length ? "members" : "review",
+          household: household && selected.every((m) => m.household === household) ? household : undefined,
+        };
       }}
       summary={<>
         {input && !amount ? <p className="text-brick">Enter a positive amount with up to two decimal places.</p>
-          : ids.length ? <p><strong>{plural(ids.length, "member")} · {money(due)} due</strong>{amount > 0 && amount <= due && ` · ${money(due - amount)} left`}</p>
+          : ids.length ? <p><strong>{plural(ids.length, "member")} selected · {money(due)} due</strong>
+            {amount > 0 && amount < due && ids.length === 1 && ` · ${money(due - amount)} remaining`}
+            {amount === due && <span className="block text-pine">Covers the selected dues in full.</span>}</p>
           : <p>We’ll match the payment against this member list.</p>}
         {warning && <p className="text-brick">{warning}</p>}
       </>}>
-      <p className="mt-1 text-soft">Enter the date and amount from the bank. A late payment can still count toward {batch.period}.</p>
+      <p className="mt-1 text-soft">Use the date the money arrived, even for a late payment.</p>
       <div className="update-fields">
         <label>Payment date<input required type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label>Amount received<input autoFocus required inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} /></label>
         <label>Bank reference <span>(optional)</span><input maxLength={140} value={reference} onChange={(e) => setReference(e.target.value)} /></label>
         <label>Sender <span>(optional)</span><input maxLength={80} value={sender} onChange={(e) => setSender(e.target.value)} /></label>
       </div>
+      {ids.length > 0 && due > 0 && amount !== due && selected.every((m) => balances.has(m._id)) && (
+        <Button type="button" className="mt-1" kind="link" size="sm" onClick={() => setInput((due / 100).toFixed(2))}>
+          Use full balance · {money(due)}
+        </Button>
+      )}
       {duplicate && <label className="update-check">
         <input type="checkbox" checked={distinct === signature} onChange={(e) => setDistinct(e.target.checked ? signature : "")} />
         An identical payment is already here. I checked the statement and this is a separate transfer.
       </label>}
       <div className="mt-5 border-t border-rule pt-4">
         <label className="update-label">Whose dues does this cover? <span>(optional)</span>
-          <input type="search" placeholder="Search by name, code or family" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" placeholder="Search by name, code or family" value={query} onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== "ArrowDown") return;
+              event.preventDefault();
+              event.currentTarget.form?.querySelector<HTMLButtonElement>(".update-list button:enabled")?.focus();
+            }} />
         </label>
         <p className="mt-1 text-xs text-soft">Select only people the payer confirmed. Leave blank if unsure.</p>
         {!!ids.length && <div className="mt-2 flex flex-wrap gap-1">
@@ -183,10 +197,10 @@ function Family(props: Changes) {
   return (
     <Form {...props} label={`Add ${plural(rows.length, "member")}`} disabled={!preview.members} save={async () => {
       const count = await add({ batchId: batch._id, version: props.version, household, members: added });
-      return `${plural(count, "member")} added to ${batch.period}. Check the updated member list.`;
+      return { message: `${plural(count, "member")} added to ${batch.period}.`, view: "members", household: household.trim() };
     }} summary={preview.error ? <p>{preview.error}</p>
       : <p><strong>{plural(added.length, "new member")}</strong> · {money(cost)} more due this period</p>}>
-      <p className="mt-1 text-soft">Use the amount each person owes for this period. Reuse this list next time to carry the new members forward.</p>
+      <p className="mt-1 text-soft">Enter what each person owes this period. New rows start with the same dues as the last one.</p>
       <label className="update-label mt-5">Household <span>{rows.length === 1 ? "(optional)" : "(required for a family)"}</span>
         <input list="households" maxLength={60} required={rows.length > 1} value={household} placeholder="New or existing family"
           onChange={(e) => setHousehold(e.target.value)} />

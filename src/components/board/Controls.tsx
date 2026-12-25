@@ -17,7 +17,7 @@ export function Switch({ on, onChange, label, help, disabled }: { on: boolean; o
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (next: T) => void; items: { id: T; label: string; count?: number }[] }) {
   return (
-    <div role="tablist" aria-label="Batch views" className="batch-tabs">
+    <div role="tablist" aria-label="Period views" className="batch-tabs">
       {items.map((item, i) => (
         <button
           key={item.id} role="tab" id={`tab-${item.id}`} aria-selected={value === item.id}
