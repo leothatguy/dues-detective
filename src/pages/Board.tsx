@@ -224,7 +224,7 @@ function Review({ previous, disputed, changeView }: {
   return (
     <div className="space-y-5">
       <LatestAnswer previous={previous} />
-      {options.length > 0 && <Question key={key} options={options} compare={() => changeView("ledgers")} />}
+      {options.length > 0 && <Question key={key} options={options} />}
       {showSummary && (
         <section className="review-end">
           <div>

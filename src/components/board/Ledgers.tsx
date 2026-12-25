@@ -11,6 +11,11 @@ export function Ledgers() {
     mark && mark.ledgerA != null && mark.ledgerB != null && mark.ledgerA !== mark.ledgerB,
   );
   const moved = members.filter((m) => m.mark && m.mark.ledgerA !== m.mark.ledgerB);
+  const balance = (side: "ledgerA" | "ledgerB") => moved.reduce((sum, m) =>
+    sum + (m.mark?.[side] === "unpaid" ? m.due : 0), 0);
+  const agreed = !(data.run?.batchVersion === batch.version && data.run.status === "disagreed");
+  const sameBalance = agreed && moved.length > 0 && moved.every((m) => m.mark?.checked &&
+    m.mark.ledgerA !== "partPaid" && m.mark.ledgerB !== "partPaid") && balance("ledgerA") === balance("ledgerB");
   const first = rows.find((t) => t._id === batch.question?.transferId) ?? rows[0];
   const group = first?.mark?.group;
   const linked = rows.filter((t) => t !== first && group != null && t.mark?.group === group);
@@ -27,7 +32,9 @@ export function Ledgers() {
           {moved.length ? "Who it changes" : first ? "Same people, different transfers" : "No differences to compare"}
         </h3>
         <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-soft">
-          {moved.length
+          {sameBalance
+            ? `Among these ${moved.length} members, ${money(balance("ledgerA"))} is still due in both ledgers. Who owes it changes.`
+            : moved.length
             ? `These two ledgers differ on ${plural(moved.length, "member")}. Compare who would still owe dues after counting the other transfers.`
             : first
               ? "The transfers below go to different members, but each member’s payment status stays the same in these two ledgers."
@@ -63,6 +70,7 @@ export function Ledgers() {
                 </th>
                 {[m.mark!.ledgerA, m.mark!.ledgerB].map((status, index) => (
                   <td key={index}>
+                    <span className="compact-ledger-label" aria-hidden="true">Ledger {index ? "B" : "A"}</span>
                     <span className="records-status" data-tone={status === "paid" ? "pine" : status === "partPaid" ? "amber" : "brick"}>
                       {STATUS[status]}
                     </span>
