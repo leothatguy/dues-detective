@@ -1,17 +1,19 @@
 import { useMutation } from "convex/react";
-import { ConvexError } from "convex/values";
-import { useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { amountInCents, newMembers, sameBankRow, validDate } from "../../../shared/periodChanges";
 import { money, plural, shortDate } from "../../lib/format";
-import { Button, ButtonRow } from "../ui";
+import { Button } from "../ui";
 import { useBoard } from "./context";
+import { UpdateForm as Form, type Changes, type SavedChange } from "./UpdateForm";
 import "./BatchUpdates.css";
 
-export type Edit = { kind: "members" } | { kind: "payment"; memberId?: Id<"members">; household?: string };
-export type SavedChange = { message: string; view: "review" | "members"; household?: string };
-type Changes = { version: number; close: () => void; saved: (change: SavedChange) => void };
+export type Edit = { kind: "members" } | { kind: "bank" } | { kind: "payment"; memberId?: Id<"members">; household?: string };
+export type { SavedChange };
+
+// Reading a CSV needs a parser the rest of the board never uses.
+const BankImport = lazy(() => import("./BankImport"));
 
 function show(dialog: HTMLDialogElement | null) {
   dialog?.showModal();
@@ -24,6 +26,9 @@ export function BatchUpdates({ edit, saved, close }: Pick<Changes, "saved" | "cl
   const { busy, data: { batch, orgName } } = useBoard();
   // Keep the version shown when the form opened, even if another tab updates it.
   const [version] = useState(batch.version);
+  const [bank, setBank] = useState(edit.kind === "bank");
+  const payment = edit.kind === "payment" ? edit : edit.kind === "bank" ? { kind: "payment" as const } : undefined;
+  const either = payment && !payment.memberId && !payment.household;
   return (
     <dialog className="batch-update" ref={show} aria-labelledby="edit-period" onCancel={(e) => {
       e.preventDefault();
@@ -36,44 +41,17 @@ export function BatchUpdates({ edit, saved, close }: Pick<Changes, "saved" | "cl
         </div>
         <Button size="sm" kind="ghost" disabled={busy} onClick={close}>Close</Button>
       </div>
-      <h2 id="edit-period" className="mt-3 text-2xl font-semibold tracking-tight">{edit.kind === "payment" ? "Record a payment" : "Add members"}</h2>
-      {edit.kind === "payment" ? <Payment version={version} close={close} saved={saved} edit={edit} />
-        : <Family version={version} close={close} saved={saved} />}
-    </dialog>
-  );
-}
-
-function Form({ children, summary, label, save, disabled, close, version, saved }: Changes & {
-  children: ReactNode; summary: ReactNode; label: string; save: () => Promise<SavedChange>; disabled: boolean;
-}) {
-  const { data, busy, withWrite } = useBoard();
-  const [error, setError] = useState("");
-  const changed = data.batch.version !== version;
-  return (
-    <form onInput={() => setError("")} onSubmit={(event) => {
-      event.preventDefault();
-      if (busy || disabled || changed) return;
-      void withWrite(async () => {
-        try { saved(await save()); }
-        catch (e) {
-          setError(e instanceof ConvexError && typeof e.data === "string" ? e.data
-            : "Could not verify this update. Check the latest entries before trying again.");
-        }
-      });
-    }}>
-      <fieldset disabled={busy} className="min-w-0">
-        {children}
-        <div className="update-summary" aria-live="polite">
-          {summary}
-          <p className="mt-1 text-xs text-soft">We’ll recheck this period. Earlier reports stay as saved.</p>
+      <h2 id="edit-period" className="mt-3 text-2xl font-semibold tracking-tight">{!payment ? "Add members" : bank ? "Add a bank file" : "Record a payment"}</h2>
+      {either && (
+        <div className="button-row mt-3" role="group" aria-label="How to add payments">
+          <Button size="sm" kind={bank ? "quiet" : "primary"} aria-pressed={!bank} disabled={busy} onClick={() => setBank(false)}>One payment</Button>
+          <Button size="sm" kind={bank ? "primary" : "quiet"} aria-pressed={bank} disabled={busy} onClick={() => setBank(true)}>Bank CSV</Button>
         </div>
-        {(changed || error) && <p role="alert" className="my-3 text-brick">{changed ? "This period changed. Close this form and check the latest entries first." : error}</p>}
-        <ButtonRow className="mt-4">
-          <Button kind="primary" type="submit" disabled={changed || disabled || busy}>{busy ? "Saving…" : label}</Button>
-          <Button type="button" kind="ghost" onClick={close}>Cancel</Button>
-        </ButtonRow>
-      </fieldset>
-    </form>
+      )}
+      {!payment ? <Family version={version} close={close} saved={saved} />
+        : bank ? <Suspense fallback={<p role="status" className="mt-4 text-soft">Opening…</p>}><BankImport version={version} close={close} saved={saved} /></Suspense>
+        : <Payment version={version} close={close} saved={saved} edit={payment} />}
+    </dialog>
   );
 }
 
@@ -102,12 +80,14 @@ function Payment({ edit, ...props }: Changes & { edit: Extract<Edit, { kind: "pa
   const available = members.filter((m) => !ids.includes(m._id) &&
     (!match || `${m.name} ${m.code} ${m.household}`.toLowerCase().includes(match)));
   const due = selected.reduce((sum, m) => sum + (balances.get(m._id) ?? m.due), 0);
+  const slack = batch.assumptions.tolerance ?? 0;
+  const close = amount !== due && Math.abs(amount - due) <= slack;
   const partial = selected.find((m) => m.mark?.label === "partPaid");
   const prior = partial && transfers.find((t) => t._id === partial.mark?.paidBy && t.mark?.evidence !== "answer");
   const warning = !input || !amount ? "" :
     partial && (!balances.has(partial._id) || ids.length > 1) ? "Record instalments for one member at a time. Check the earlier payment in Payments first." :
-    ids.length > 1 && amount !== due ? "The payment must cover the selected members’ full balances." :
-    ids.length && amount > due ? "The payment exceeds the selected balance. Check the amount or who it covers." : "";
+    ids.length > 1 && amount !== due && !close ? "The payment must cover the selected members’ full balances." :
+    ids.length && amount > due && !close ? "The payment exceeds the selected balance. Check the amount or who it covers." : "";
   return (
     <Form {...props} label={ids.length ? "Confirm payment" : "Add and check payment"}
       disabled={!amount || !validDate(date) || !!warning || (duplicate && signature !== distinct) || (!!prior && prior._id !== confirmed)}
@@ -123,8 +103,9 @@ function Payment({ edit, ...props }: Changes & { edit: Extract<Edit, { kind: "pa
       summary={<>
         {input && !amount ? <p className="text-brick">Enter a positive amount with up to two decimal places.</p>
           : ids.length ? <p><strong>{plural(ids.length, "member")} selected · {money(due)} due</strong>
-            {amount > 0 && amount < due && ids.length === 1 && ` · ${money(due - amount)} remaining`}
-            {amount === due && <span className="block text-pine">Covers the selected dues in full.</span>}</p>
+            {amount > 0 && amount < due && !close && ids.length === 1 && ` · ${money(due - amount)} remaining`}
+            {amount === due && <span className="block text-pine">Covers the selected dues in full.</span>}
+            {close && <span className="block text-pine">{money(Math.abs(due - amount))} {amount < due ? "under" : "over"}, inside the difference you allow. Counts as paid in full.</span>}</p>
           : <p>We’ll match the payment against this member list.</p>}
         {warning && <p className="text-brick">{warning}</p>}
       </>}>

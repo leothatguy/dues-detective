@@ -1,5 +1,5 @@
 export type PeriodView = "review" | "members" | "transfers" | "report" | "activity" | "ledgers";
-export type PeriodForm = "payment" | "members";
+export type PeriodForm = "payment" | "members" | "bank";
 export type PeriodTarget = { view: PeriodView; form?: PeriodForm };
 
 // Explicit paths also serve as the allowlist for sign-in return destinations.
@@ -11,6 +11,7 @@ const destinations = new Map<string, PeriodTarget>([
   ["activity", { view: "activity" }],
   ["compare", { view: "ledgers" }],
   ["payment", { view: "review", form: "payment" }],
+  ["bank", { view: "review", form: "bank" }],
   ["members/new", { view: "members", form: "members" }],
 ]);
 

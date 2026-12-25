@@ -60,7 +60,7 @@ export function Transfers({ initialFilter = "all" }: { initialFilter?: Filter })
       <Pills<Filter> value={filter} onChange={(id) => { setFilter(id); setOpen(null); }}
         items={filters.map((id) => ({ id, label: id === "all" ? "All" : TRANSFER[id].text, count: counts[id] ?? 0 }))} />
       <p role="status" className={rows.length ? "sr-only" : "py-8 text-sm text-soft"}>
-        {!transfers.length ? "No payments recorded yet. Choose Record payment to record the first one." : rows.length ? plural(rows.length, "transfer") : query.trim() || filter === "all"
+        {!transfers.length ? "No payments recorded yet. Choose Record payment to enter one or add a bank file." : rows.length ? plural(rows.length, "transfer") : query.trim() || filter === "all"
           ? "No transfers match. Try another search or filter."
           : "No transfers with this label. Choose All to see the full list."}
       </p>

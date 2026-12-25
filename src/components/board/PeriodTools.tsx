@@ -3,7 +3,9 @@ import type { PeriodView } from "../../lib/periodRoute";
 import { Button } from "../ui";
 import { useBoard } from "./context";
 
-export function PeriodTools({ open, remove }: { open: (view: PeriodView) => void; remove?: () => void }) {
+export function PeriodTools({ open, remove, addBank }: {
+  open: (view: PeriodView) => void; remove?: () => void; addBank?: () => void;
+}) {
   const { data, busy } = useBoard();
   const [shown, setShown] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -35,6 +37,7 @@ export function PeriodTools({ open, remove }: { open: (view: PeriodView) => void
       </Button>
       {shown && (
         <div className="period-options" id="period-options">
+          {addBank && <button disabled={busy} onClick={() => { close(); addBank(); }}>Add a bank file</button>}
           <button onClick={() => { close(); open("activity"); }}>Activity &amp; undo</button>
           {compare && <button onClick={() => { close(); open("ledgers"); }}>Compare outcomes</button>}
           {remove && <button className="text-brick" disabled={busy} onClick={() => { close(); remove(); }}>Delete period</button>}

@@ -17,7 +17,7 @@
 body:has(.batch-update[open]) { overflow: hidden; }
 .update-label, .update-fields label, .update-person label { display: block; min-width: 0; font-weight: 560; }
 .update-label span, .update-fields span { color: var(--color-soft); font-weight: 400; }
-.batch-update input:not([type=checkbox]) {
+.batch-update input:not([type=checkbox], [type=file]) {
   width: 100%;
   min-width: 0;
   min-height: 44px;

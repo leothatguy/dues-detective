@@ -199,7 +199,8 @@ export function BoardPage({ batchId, token, onRestart, data, target }: {
             {onRestart && <Button size="sm" disabled={pending} onClick={() => {
               if ((!data.answers.length && !data.reports.length) || window.confirm("Start over with a fresh demo? This replaces your demo answers and reports.")) onRestart();
             }}>Start over</Button>}
-            <PeriodTools open={changeView} remove={data.isDemo ? undefined : () => void discard()} />
+            <PeriodTools open={changeView} remove={data.isDemo || !data.isOwner ? undefined : () => void discard()}
+              addBank={data.isDemo ? undefined : () => setEditing({ kind: "bank" })} />
           </div>
         </header>
         {!data.isDemo && edit && <BatchUpdates edit={edit} close={closeForm} saved={saved} />}
@@ -303,7 +304,9 @@ function Summary() {
         <span className="bg-amber" style={{ flexGrow: t.unresolved }} />
       </div>
       <dl>
-        {([["Collected", t.collected], ["Outstanding", t.outstanding], ["Under review", t.unresolved], ["Total dues", t.due]] as const).map(([label, n]) => (
+        {([["Collected", t.collected], ["Outstanding", t.outstanding], ["Under review", t.unresolved],
+          ...(t.difference ? [[t.difference > 0 ? "Fees and rounding" : "Paid over dues", Math.abs(t.difference)] as const] : []),
+          ["Total dues", t.due]] as const).map(([label, n]) => (
           <div key={label} className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm last:mt-2 last:border-t last:border-rule last:pt-3">
             <dt className="text-soft">{label}</dt>
             <dd className="num font-medium">{money(n)}</dd>
