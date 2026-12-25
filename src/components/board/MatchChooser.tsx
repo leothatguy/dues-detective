@@ -1,8 +1,8 @@
+import { useConvex } from "convex/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, ButtonRow } from "../ui";
-import { payerQuestion } from "../../lib/payerQuestion";
 import { ConfirmationNote } from "./ConfirmationNote";
-import { MessageDraft } from "./MessageDraft";
+import { PayerRequest } from "./PayerRequest";
 import { useBoard, who, type TransferRow } from "./context";
 import { DuesBreakdown, MatchOutcome } from "./MatchReview";
 import { MemberPicker } from "./MemberPicker";
@@ -21,6 +21,7 @@ type Props = {
 /** Both parents key the chooser by batch version and available choices. */
 export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, showNotDues = true, more }: Props) {
   const ctx = useBoard();
+  const convex = useConvex();
   const { busy, data: { batch, run } } = ctx;
   const [asking, setAsking] = useState(false);
   const [notes, setNotes] = useState<Record<string, string | undefined>>({});
@@ -162,7 +163,10 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
               onChange={(note) => setNotes((drafts) => ({ ...drafts, [noteKey]: note }))} />
           )}
         </div>
-        {asking && <MessageDraft title="Ask the payer" message={payerQuestion(ctx.data.orgName, batch.period, transfer)} onClose={closeDraft} />}
+        {convex && <PayerRequest transfer={transfer} asking={asking} onClose={closeDraft}
+          onAddNote={mode !== "manual" && noteKey && !notes[noteKey]
+            ? (note) => setNotes((drafts) => ({ ...drafts, [noteKey]: note }))
+            : undefined} />}
         {preview && (
           <section id={previewId} className="match-preview text-sm" aria-live="polite">
             <h3 className="kicker mb-2">If you confirm</h3>

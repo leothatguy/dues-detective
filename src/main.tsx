@@ -1,15 +1,18 @@
 import * as Sentry from "@sentry/react";
-import { ConvexReactClient } from "convex/react";
+import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App, { Crashed } from "./App";
+import App, { Crashed, ReplyPage } from "./App";
 import "./index.css";
 import { isWorkspace } from "./lib/restore";
 import { Providers } from "./lib/session";
 
 // Sentry in the browser: render errors and failed Convex calls. The Convex actions report through convex/monitoring.ts.
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
-if (dsn) {
+// The private link lives in a fragment. Keep the payer page out of tracing
+// and WorkOS entirely, including when the treasurer tries it in a second tab.
+const payerPage = /^\/reply\/?$/.test(location.pathname);
+if (dsn && !payerPage) {
   Sentry.init({
     dsn,
     integrations: [Sentry.browserTracingIntegration()],
@@ -29,9 +32,11 @@ if (import.meta.env.VITE_WORKOS_CLIENT_ID && isWorkspace(location.pathname)) {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Sentry.ErrorBoundary fallback={<Crashed />}>
-      <Providers convex={convex}>
-        <App />
-      </Providers>
+      {payerPage ? (
+        <ConvexProvider client={convex}>
+          <ReplyPage />
+        </ConvexProvider>
+      ) : <Providers convex={convex}><App /></Providers>}
     </Sentry.ErrorBoundary>
   </StrictMode>,
 );

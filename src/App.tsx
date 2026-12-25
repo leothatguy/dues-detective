@@ -12,8 +12,18 @@ import { Home } from "./pages/Home";
 
 const BoardPage = lazy(() => import("./pages/Board").then((page) => ({ default: page.BoardPage })));
 const DemoPage = lazy(() => import("./pages/Board").then((page) => ({ default: page.DemoPage })));
+const Challenge = lazy(() => import("./pages/Challenge").then((page) => ({ default: page.Challenge })));
 const Groups = lazy(() => import("./pages/Groups").then((page) => ({ default: page.Groups })));
 const Upload = lazy(() => import("./pages/Upload").then((page) => ({ default: page.Upload })));
+const Reply = lazy(() => import("./pages/Reply"));
+
+export function ReplyPage() {
+  return (
+    <Suspense fallback={<main className="workspace-frame" role="status">Opening reply…</main>}>
+      <Reply />
+    </Suspense>
+  );
+}
 
 export default function App() {
   const path = usePath();
@@ -22,12 +32,13 @@ export default function App() {
   const org = /^\/new\/([a-z0-9]+)$/.exec(path)?.[1];
 
   const title = path === "/demo" ? "Demo batch" : batch ? "Review batch" : org ? "New batch"
-    : path === "/groups" ? "My groups" : "Who paid for whom?";
+    : path === "/challenge" ? "Matching challenge" : path === "/groups" ? "My groups" : "Who paid for whom?";
   useEffect(() => { document.title = `Dues Detective | ${title}`; }, [title]);
 
   if (batch) return <ReviewBatch key={batch} batchId={batch as Id<"batches">} />;
   if (org) return <NewBatch key={org} orgId={org as Id<"orgs">} />;
   if (path === "/demo") return <Workspace><DemoPage /></Workspace>;
+  if (path === "/challenge") return <Workspace><Challenge /></Workspace>;
   if (path === "/groups") return <Workspace fallback={<GroupsPending />}><Groups orgs={groups} /></Workspace>;
   return <Home />;
 }

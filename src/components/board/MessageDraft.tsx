@@ -1,10 +1,10 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Button, ButtonRow } from "../ui";
 
-type DraftProps = { title: string; message: string; onClose: () => void };
+type DraftProps = { title: string; message: string; onClose: () => void; extra?: (text: string) => ReactNode };
 
 /** A draft stays in this view until the treasurer explicitly copies or shares it. */
-export function MessageDraft({ title, message, onClose }: DraftProps) {
+export function MessageDraft({ title, message, onClose, extra }: DraftProps) {
   const heading = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(message);
@@ -41,6 +41,7 @@ export function MessageDraft({ title, message, onClose }: DraftProps) {
         )}
       </ButtonRow>
       <p role="status" className="mt-2 font-medium text-action empty:hidden">{status}</p>
+      {extra?.(text)}
     </section>
   );
 }
