@@ -1,26 +1,28 @@
 import rateLimiter from "@convex-dev/rate-limiter/test";
 import workflow from "@convex-dev/workflow/test";
 import { convexTest } from "convex-test";
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { reportSnapshot } from "../shared/collections";
+import { LatestAnswer } from "../src/components/board/Question";
+import { CompactCheck } from "../src/components/board/Side";
 import { Report } from "../src/components/board/Report";
 import { Board, type BoardData } from "../src/components/board/context";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn(), useConvex: () => ({}) }));
 
-function preview(data: BoardData) {
+function preview(data: BoardData, view: ReactNode = createElement(Report)) {
   const value = {
     data, statement: reportSnapshot(data), busy: false, token: undefined,
     member: new Map(data.members.map((m) => [m._id, m])),
     transfer: new Map(data.transfers.map((t) => [t._id, t])),
     answer: vi.fn(), undo: vi.fn(), withWrite: vi.fn(),
   };
-  return renderToStaticMarkup(createElement(Board.Provider, { value }, createElement(Report)));
+  return renderToStaticMarkup(createElement(Board.Provider, { value }, view));
 }
 
 async function demo() {
@@ -83,6 +85,46 @@ describe("report safety", () => {
     const report = await save();
     expect(report.rows.filter((r) => r.status === "Undecided").map((r) => r.name)).toEqual(["Priya Patel"]);
     expect(report.rows.find((r) => r.name === "Diego Garcia")?.status).toBe("Not paid");
+  });
+
+  it.each([
+    { size: 3, people: ["Diego Garcia"], balance: "70.00" },
+    { size: 2, people: ["Sofia Garcia", "Mateo Garcia"], balance: "35.00" },
+  ])("offers only the new balances after choosing the family of $size", async ({ size, people, balance }) => {
+    const { t, args, read } = await demo();
+    const previous = await read();
+    const question = previous.batch.question!;
+    const family = question.options.find((o) => o.memberIds.length === size)!;
+    await t.mutation(api.answers.give, {
+      ...args, transferId: question.transferId, kind: "confirm", memberIds: family.memberIds,
+    });
+    const resolved = await read();
+    const answer = createElement(LatestAnswer, { previous });
+    const html = preview(resolved, answer);
+    expect(html).toContain("4 transfers placed");
+    expect(html.match(/aria-label="Draft reminder for /g)).toHaveLength(people.length);
+    for (const name of people) expect(html).toContain(`Draft reminder for ${name}`);
+    expect(html.split(`>${balance}</span> outstanding`)).toHaveLength(people.length + 1);
+    expect(preview(resolved, createElement(LatestAnswer, { previous: resolved }))).not.toContain("Draft reminder");
+    expect(preview({ ...resolved, batch: { ...resolved.batch, complete: false } }, answer)).not.toContain("Draft reminder");
+    await t.run((ctx) => ctx.db.insert("solverRuns", {
+      batchId: args.batchId, batchVersion: resolved.batch.version, status: "disagreed",
+    }));
+    expect(preview(await read(), answer)).not.toContain("Draft reminder");
+  });
+
+  it("shows the independent check on small screens only for a matching, solved version", async () => {
+    const { t, args, read } = await demo();
+    const { batch } = await read();
+    await t.run((ctx) => ctx.db.insert("solverRuns", {
+      batchId: args.batchId, batchVersion: batch.version, status: "agreed", checks: 34,
+    }));
+    const checked = await read();
+    const compact = createElement(CompactCheck);
+    expect(preview(checked, compact)).toContain("Solvers agree · 34 checks");
+    const version = batch.version + 1;
+    expect(preview({ ...checked, batch: { ...batch, version } }, compact)).toBe("");
+    expect(preview({ ...checked, batch: { ...batch, version, solvedVersion: version } }, compact)).toBe("");
   });
 
   it("blocks current disagreements in the preview and the mutation while keeping prior reports readable", async () => {
