@@ -7,16 +7,12 @@
  * Google Sheet through Composio (./sheets.ts).
  */
 import { ConvexError, v } from "convex/values";
-import { collections } from "../shared/collections";
+import { reportSnapshot } from "../shared/collections";
 import { internal } from "./_generated/api";
 import { env, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { openBatch, readLedger, requireBatch } from "./orgs";
 import { MAX_ROWS } from "./schema";
 import { limits } from "./solve";
-
-const WORDS: Record<string, string> = {
-  paid: "Paid", partPaid: "Part paid", unpaid: "Not paid", depends: "Undecided", conflict: "Undecided",
-};
 
 export const create = mutation({
   args: { batchId: v.id("batches"), demoToken: v.optional(v.string()) },
@@ -28,17 +24,8 @@ export const create = mutation({
       ctx.db.query("reports").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
       batch.orgId ? ctx.db.get("orgs", batch.orgId) : null,
     ]);
-    const { collected } = collections(ledger).totals;
-    const totals = { paid: 0, partPaid: 0, unpaid: 0, undecided: 0, collected };
-    const rows = ledger.members.map((m) => {
-      const l = m.mark;
-      const label = l?.label ?? "depends";
-      if (label === "paid") totals.paid++;
-      else if (label === "partPaid") totals.partPaid++;
-      else if (label === "unpaid") totals.unpaid++;
-      else totals.undecided++;
-      return { code: m.code, name: m.name, household: m.household, due: m.due, status: WORDS[label], reason: l?.why ?? "" };
-    });
+    const { disputed, totals, rows } = reportSnapshot(ledger);
+    if (disputed) throw new ConvexError("The two checks disagree. Review this batch before saving a report.");
     const code = Math.random().toString(36).slice(2, 6).toUpperCase();
     const number = `DD-${String(earlier.length + 1).padStart(2, "0")}-${code}`;
     const target = batch.demoSessionId ? !!env.DEMO_SHEET_ID : !!org?.sheetId && !!org.sheetConnected;
