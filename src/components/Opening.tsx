@@ -7,7 +7,7 @@ import { OpeningNavigation } from "./Navigation";
 import "./Opening.css";
 
 export function Opening() {
-  const { session, link } = useWorkspaceLink();
+  const { session, link, openGroups } = useWorkspaceLink();
   return (
     <section className="opening" aria-labelledby="opening-title">
       <div className="opening-frame">
@@ -19,14 +19,14 @@ export function Opening() {
           </p>
           <div className="opening-actions">
             <button className="opening-primary" onClick={() => go("/demo")}>
-              Try the demo batch
+              Try the demo
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path d="M2 10h15m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
             {session.enabled && (
               <button disabled={session.loading} {...link}>
-                Use your own files
+                {openGroups ? "My groups" : "Start a group"}
               </button>
             )}
           </div>
