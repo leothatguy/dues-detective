@@ -1,28 +1,36 @@
 # Dues Detective
 
-**Who actually paid?** A tool for the treasurer of a club, cooperative or
-association who has a member list, a bank export, and transfers that say only
-`GARCIA 105.00`.
+[Try the live demo](https://kindhearted-bullfrog-31.convex.site/demo) · [Watch the 49-second walkthrough](https://kindhearted-bullfrog-31.convex.site/watch.html) · [Build log](hackathon.md)
 
-A transfer like that can fit more than one member. Most tools take the first
-member who fits, and sometimes mark the wrong person as paid. Dues Detective
-works out **every** way the whole batch could balance, then:
+A club treasurer sees **GARCIA 105.00** on the bank statement. Two families
+owe that amount. After counting the other payments, the books still show
+70.00 outstanding whichever family made the transfer. **Who gets the reminder?**
 
-- marks a transfer **placed** only when it goes to the same member in every valid matching,
-- marks it **does not matter** when the matchings differ but the same people end up paid,
-- marks it **needs a question** when the answer changes who is paid,
-- shows **two complete ledgers** that both balance and disagree, so you can see what is at stake,
-- asks the **one question** whose answer settles the most members, and keeps a record of who answered.
+| If the transfer covers | Dues that fit | Who still owes money |
+|---|---|---|
+| Mill Road | 35 + 35 + 35 | Diego Garcia owes 70.00 |
+| Elm Street | 70 + 35 | Sofia and Mateo Garcia each owe 35.00 |
 
-It moves no money and connects to no bank. You supply a bank export and
-a member list, then save a report when you are ready.
+Dues Detective checks transfers together, shows the alternatives that
+change who paid and asks the treasurer for the missing evidence. It connects
+to no bank and moves no money.
 
-## Try it
+## Try it in a minute
 
-Open the app and press **Try the demo batch**. No sign-in. The demo is a
-made-up sports club: 63 members, 42 transfers. It opens with 35 transfers
-placed, 2 that do not matter, 4 that need a question and 1 that fits no one.
-Answer the first question and all 4 settle at once.
+The demo gives you a private copy of a fictional club with 63 members and
+42 transfers. You can start without signing in.
+
+1. Choose **Compare ledgers** to see how the three members' statuses differ.
+   **Back to matches** returns to your decision.
+2. Open **Read sample reply**. Choose **Garcia (Mill Road)** and press
+   **Review** for a preview. **Confirm** saves it.
+3. Watch the number of transfers needing a question fall from **4 to 0**.
+   The answer also places LEO, NOVAK and MAYA. **Undo** lets you try the other
+   household.
+4. Check **Report**. Priya's separate 40.00 transfer falls short of her
+   70.00 dues. Her status stays undecided and she has no reminder draft.
+
+On a phone, open **Batch details** to see the independent check and assumptions.
 
 ## Work through a dues period
 
@@ -47,16 +55,17 @@ and decide whether to send. Check the text and recipient first.
 
 ## How it works
 
-1. **Possible matches.** For each transfer, the sets of household members whose
-   dues add up to the amount. The reference text narrows the list: a member code
-   or full name points at one member, a surname at a few, a blank at anyone who
-   fits. The sender's name is never used to decide, because a parent or partner
-   often pays.
-2. **Groups.** Transfers that compete for the same members are solved together.
-3. **Every valid ledger.** For each group the engine lists every valid matching,
-   or, when there are too many to list, proves each fact one at a time.
-4. **The question.** The transfer whose worst-case answer settles the most
-   undecided members.
+1. **Find possible matches.** The reference, amounts due and household
+   memberships narrow the options. Sender names help order suggestions.
+2. **Check linked transfers together.** A member can receive credit once per
+   batch. A confirmed match can therefore settle several other transfers.
+3. **Separate certainties from open questions.** A placement is certain when
+   every valid allocation under the selected rules gives that transfer to the
+   same members. Some transfers can switch places without affecting who paid.
+   If the search budget runs out, unresolved facts stay open.
+4. **Choose a useful question.** For each question the engine can verify,
+   it measures how many member statuses each possible answer would settle.
+   It prioritises the highest guaranteed gain.
 
 The engine is plain TypeScript in [`convex/matching.ts`](convex/matching.ts).
 It runs inside the Convex mutation that stores an answer, so the answer and
@@ -71,7 +80,7 @@ updates at once.
 | Convex **Workflow** component | The durable cross-check: wait for answers to settle, run the second solver, store the result only if still current. | `convex/solve.ts` |
 | Convex **Rate Limiter** component | Limits on demo starts, answers, uploads, sandbox runs and sheet writes. | `convex/solve.ts` |
 | Convex **Static Hosting** component | Convex serves the built React app itself, so the whole product is one deployment. | `convex/convex.config.ts` |
-| **Daytona** | A fresh sandbox per run for Google OR-Tools CP-SAT, an independent exact solver. It re-proves every label and finds the valid ledger that differs most from Ledger A. It is sent member indexes only: no names, no amounts. | `convex/daytona.ts` |
+| **Daytona** | Google OR-Tools CP-SAT checks competing allocations independently in a sandbox. It receives indexed options without names, references or amounts. A disagreement blocks new reports and reminders. | `convex/daytona.ts` |
 | **Composio** | Creates a spreadsheet for a group or uses an existing one. Each report gets a new tab. Composio holds the Google sign-in. | `convex/sheets.ts` |
 | **WorkOS** | Sign-in for treasurers, and one organisation per group. | `convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx` |
 | **Sentry** | Errors and timings for the outside calls, and an alert if the two solvers ever disagree. | `convex/monitoring.ts`, `src/main.tsx` |
@@ -100,7 +109,7 @@ Needs Node 22.12 or newer (built and tested on Node 26).
 ```bash
 npm install
 npx convex dev        # sync backend functions and watch for changes
-npm run dev           # in a second terminal
+npm run dev -- --port 5199 --strictPort  # in a second terminal
 ```
 
 Keep both terminals running. If you update the app while only Vite is
@@ -114,6 +123,10 @@ any placeholder will do:
 ```bash
 npx convex env set WORKOS_CLIENT_ID client_placeholder
 ```
+
+If you enable WorkOS in your own deployment, replace the hosted origins and
+redirect URLs in [convex.json](convex.json) with yours. Local sign-in returns
+to `http://localhost:5199/groups`.
 
 ### Put it online
 
@@ -163,7 +176,8 @@ npm test
 - `tests/matching.test.ts` checks the engine against a brute-force definition
   of each label on 400 random batches, in both of its modes.
 - `tests/demo.test.ts` pins the demo story.
-- `tests/confirmation.test.ts` checks match previews, note history and undo.
+- `tests/confirmation.test.ts` checks match previews, the demo reply, note history and undo.
+- `tests/reportSafety.test.ts` verifies disputed checks, short transfers and frozen reports.
 - `tests/payerQuestion.test.ts` checks what goes into payer questions.
 - `tests/memberList.test.ts` checks that copied lists remain independent.
 - `tests/collections.test.ts` checks access, history, balances and reminders,
@@ -195,7 +209,7 @@ npm test
 ## Limits
 
 - One currency per batch, and amounts must match exactly. Bank fees taken out of a transfer are not handled.
-- A transfer can cover several members only when they share a household in the member list.
+- Automatic group matches use only members of one household. A treasurer can select other combinations manually.
 - It reads CSV files. It does not read PDF statements.
 - Limits per batch: 1,500 members and 2,500 transfers.
 - The hosted app keeps sign-in tokens in memory. Reloading a private page can take you through WorkOS once to restore your session. The homepage and demo open without that trip. Your groups stay hidden until Convex confirms access.
