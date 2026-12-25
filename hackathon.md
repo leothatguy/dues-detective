@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-25T11:12:22Z
+- **Last updated:** 2026-12-25T12:05:51Z
 
 ## Partner evidence
 
@@ -321,3 +321,32 @@ with viewer access. Downloaded the saved CSV after undo and verified all 63
 rows were still present. Diego owed 70.00 and Priya remained the only member
 under review. The test club reached Google sign-in without completing consent,
 so creation of a new spreadsheet in a treasurer's Drive remains unverified.
+
+### 2026-12-25 - 53eaf7f
+
+A treasurer can start a period before receiving money, add a household,
+and enter payments as they arrive. Confirmed instalments for one member
+keep separate bank rows. The [seven-person challenge](https://kindhearted-bullfrog-31.convex.site/challenge)
+uses the matching engine to show why a surname and 105.00 still leave 20
+possible trios after one member pays.
+
+Added a one-use reply link. The payer needs no account and sees no member
+list. The treasurer checks the reply before choosing a match. A saved
+explanation connects the decision to the resulting reminder. Activity
+can replay the reasoning without offering an outdated draft.
+
+Ran lint, type checks, the production build and all 126 tests including
+the OR-Tools comparison. Verified the hosted development site before
+publishing the backend and frontend to production. On both deployments,
+tried the conflict and correction, submitted a fictional reply from a second
+tab, reloaded the saved four-transfer explanation, downloaded all three CSVs
+and checked undo. Tested widths from 320 to 1250 pixels. Played and sought
+through the updated 49-second walkthrough on both sites.
+
+Signed in through WorkOS with the retained test user on each site. Started
+without a bank file and added seven members owing 35.00 each. After the
+first payment the family owed 210.00. After another payment for three
+people it owed 105.00. The earlier saved CSV still showed six unpaid
+members. Verified that payments of 25.00 and 40.00 cleared a separate
+member's 65.00 dues. Used fictional data and CSV reports. No external
+messages were sent and this check did not write to Google Sheets.

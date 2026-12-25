@@ -1,6 +1,6 @@
 # Dues Detective
 
-[Try the live demo](https://kindhearted-bullfrog-31.convex.site/demo) · [Watch the 49-second walkthrough](https://kindhearted-bullfrog-31.convex.site/watch.html) · [Build log](hackathon.md)
+[Try the live demo](https://kindhearted-bullfrog-31.convex.site/demo) · [Try the seven-person challenge](https://kindhearted-bullfrog-31.convex.site/challenge) · [Watch the 49-second walkthrough](https://kindhearted-bullfrog-31.convex.site/watch.html) · [Build log](hackathon.md)
 
 A club treasurer sees **GARCIA 105.00** on the bank statement. Two families
 owe that amount. After counting the other payments, the books still show
@@ -34,33 +34,84 @@ The demo gives you a private copy of a fictional club with 63 members and
 On a phone, the check status appears beside **Batch details**. Open it for
 the independent solver’s explanation and the assumptions behind each match.
 
+To try the live reply instead of the sample, open **Ask the payer**, choose
+**Create reply link**, then **Try as payer**. In the new tab, reply with
+“The three Garcias on Mill Road.” The message appears in the original tab.
+Check the details before confirming. **Why this reminder?** shows the linked
+transfers after a refresh. **Activity** can replay a saved decision, including
+an earlier version. Older answers without saved evidence keep their notes.
+
+## When a family pays in stages
+
+[Try the seven-person challenge](https://kindhearted-bullfrog-31.convex.site/challenge)
+without an account. Seven Okoros owe 35.00 each. Ada pays first, leaving 210.00.
+A later transfer for 105.00 marked OKORO could cover **20 different trios**
+among the other six. The treasurer needs the names before sending reminders.
+Confirm Ben, Chidi and Dara and the remaining 105.00 belongs to Emeka, Fola
+and Grace. Try counting Ada twice to see the conflict.
+
 ## Work through a dues period
 
 1. In **My groups**, choose **New batch**. Upload a member CSV or choose
-   **Reuse member list** to copy names, codes, households and dues from an
-   earlier batch in that group. Check the preview and upload a fresh bank
-   export. Each batch keeps its own copy of the list.
-2. In **Review** or **Transfers**, choose **Ask the payer** for an editable
-   question about a payment. Once you know who paid, select the match.
-   **Add note** lets you record how you checked it. Confirming saves the
-   note in **Activity**. Notes stay out of reports and messages.
-3. In **Members**, select **Reminders** to find confirmed balances. Choose
-   **Draft reminder** for the amount still owed. Unclear payments and
-   household splits wait for review.
-4. Open **Dashboard** on the group to see the selected batch's collections,
-   outstanding balances and amounts under review. Search by name or exact
-   member code across five batches at a time. Use **Older** for earlier uploads.
+   **Reuse member list** from an earlier batch in that group. Upload a bank
+   CSV or select **No payments yet**. Each batch has its own copy of the list.
+2. Open the period the dues belong to. Use **Add members** for a new family
+   or a new member of an existing household. Enter the dues each person owes
+   for this period. A later batch can reuse the updated list.
+3. Choose **Add payment** for each transfer, including one that arrives after
+   the period ends. Select the people it covers if you know them, or leave the
+   choice open for review. An identical bank row needs explicit confirmation
+   that it represents a different payment.
+4. Use **Members** to filter by household and see verified balances. The
+   **Reminders** filter lists people with an amount the treasurer can confirm.
+   Select **Draft reminder** to review the amount and edit the message.
+5. The group **Dashboard** shows collections and amounts under review. Search
+   for a name or member code across five batches at a time. Choose **Older**
+   for earlier uploads.
 
-Both types of message are drafts. **Copy message** copies the text.
-**Open WhatsApp** passes the draft to WhatsApp, where you choose the recipient
-and decide whether to send. Check the text and recipient first.
+For one member paying in instalments, confirm each payment for that person.
+The app adds the amounts and retains the original bank rows. A family payment
+entered against several people must cover their full dues. If a shared part
+payment has no verified split, individual balances stay blank. An unidentified
+unmatched transfer equal to a remaining instalment also holds the reminder.
+
+### Ask the payer privately
+
+In **Review** or **Transfers**, choose **Ask the payer** and edit the question.
+**Create reply link** and **Copy with link** let you share a private link
+directly with one payer. Anyone with the link can reply once without signing
+in. The reply page reveals no roster or bank data. The link closes on the
+first reply, after 24 hours, when revoked or when the batch changes, whichever
+comes first. A demo link also ends when the demo expires.
+
+A reply is unverified. Check it and choose the match yourself. **Add reply to
+note** saves the text with your decision when you confirm. Notes stay out of
+reports and messages. Ordinary **Copy message** and **Open WhatsApp** use the
+draft text alone. You decide who receives it and whether to send it.
+
+### Download CSV files later
+
+Open **Report** in the original batch. **Download current data** works
+without Google Sheets or a saved report.
+
+- **Balances CSV** shows each member’s dues, amount paid, remaining balance
+  and status. Blank amounts need review. A verified zero appears as 0.00.
+- **Member list CSV** contains codes, names, households and dues.
+- **Bank rows CSV** contains dates, amounts, senders and references. These
+  last two files use the columns needed to upload the data again.
+
+Choose **Write report** to save a numbered snapshot of member statuses and
+reasons. Return to **Saved reports** to download that version after a later
+payment, new member or correction. Choose **Load older reports** for earlier
+versions. Use a signed-in group for records you need beyond the demo’s 24 hours.
 
 ## How it works
 
 1. **Find possible matches.** The reference, amounts due and household
    memberships narrow the options. Sender names help order suggestions.
 2. **Check linked transfers together.** A member can receive credit once per
-   batch. A confirmed match can therefore settle several other transfers.
+   batch. Confirmed instalments for one person form a single credit. A
+   confirmed match can therefore settle several other transfers.
 3. **Separate certainties from open questions.** A placement is certain when
    every valid allocation under the selected rules gives that transfer to the
    same members. Some transfers can switch places without affecting who paid.
@@ -80,7 +131,7 @@ updates at once.
 |---|---|---|
 | **Convex** | Database, live queries, and the solve itself inside the mutation. A version number on each batch stops a slow result overwriting a newer answer. | `convex/schema.ts`, `convex/solve.ts`, `convex/answers.ts` |
 | Convex **Workflow** component | The durable cross-check: wait for answers to settle, run the second solver, store the result only if still current. | `convex/solve.ts` |
-| Convex **Rate Limiter** component | Limits on demo starts, answers, uploads, sandbox runs and sheet writes. | `convex/solve.ts` |
+| Convex **Rate Limiter** component | Limits on demo starts, answers, reply links, uploads, sandbox runs and sheet writes. | `convex/solve.ts` |
 | Convex **Static Hosting** component | Convex serves the built React app itself, so the whole product is one deployment. | `convex/convex.config.ts` |
 | **Daytona** | Google OR-Tools CP-SAT checks competing allocations independently in a sandbox. It receives indexed options without names, references or amounts. A disagreement blocks new reports and reminders. | `convex/daytona.ts` |
 | **Composio** | Creates a spreadsheet for a group or uses an existing one. Each report gets a new tab. Composio holds the Google sign-in. | `convex/sheets.ts` |
@@ -181,7 +232,12 @@ npm test
 - `tests/confirmation.test.ts` checks match previews, the demo reply, note history and undo.
 - `tests/reportSafety.test.ts` checks the reminder recipients for each family,
   stale and disputed checks, short transfers and frozen reports.
-- `tests/payerQuestion.test.ts` checks what goes into payer questions.
+- `tests/payerQuestion.test.ts` and `tests/transferRequests.test.ts` cover private
+  questions, link expiry, revocation and one-use replies.
+- `tests/periodChanges.test.ts`, `tests/challenge.test.ts` and
+  `tests/households.test.ts` cover late arrivals, instalments and family totals.
+- `tests/exportRows.test.ts` and `tests/reportHistory.test.ts` check current
+  downloads and access to older snapshots.
 - `tests/memberList.test.ts` checks that copied lists remain independent.
 - `tests/collections.test.ts` checks access, history, balances and reminders,
   including shared transfers that must count only once.
@@ -214,7 +270,7 @@ npm test
 - One currency per batch, and amounts must match exactly. Bank fees taken out of a transfer are not handled.
 - Automatic group matches use only members of one household. A treasurer can select other combinations manually.
 - It reads CSV files. It does not read PDF statements.
-- Limits per batch: 1,500 members and 2,500 transfers.
+- Each batch supports up to 1,500 members, 2,500 transfers and 2,500 recorded decisions.
 - The hosted app keeps sign-in tokens in memory. Reloading a private page can take you through WorkOS once to restore your session. The homepage and demo open without that trip. Your groups stay hidden until Convex confirms access.
 
 Built for [Build Break](https://buildbreak.sh). See [`hackathon.md`](hackathon.md) for the build log.
