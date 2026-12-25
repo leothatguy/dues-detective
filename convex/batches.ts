@@ -11,7 +11,7 @@ import { ConvexError, v } from "convex/values";
 import { demoClub, demoMembers, demoTransfers } from "../shared/demoBatch";
 import { reportSnapshot } from "../shared/collections";
 import { explainDecision } from "../shared/explanation";
-import { newMembers, sameBankRow, tidy, validAmount, validDate } from "../shared/periodChanges";
+import { newMembers, periodKey, sameBankRow, tidy, validAmount, validDate } from "../shared/periodChanges";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { openBatch, readLedger, requireBatch, requireOrg } from "./orgs";
@@ -57,7 +57,7 @@ async function createBatch(
   const rosterId = await ctx.db.insert("rosters", { ...owner, source: meta.source, memberCount: members.length });
   for (const m of members) await ctx.db.insert("members", { rosterId, ...m });
   const batchId = await ctx.db.insert("batches", {
-    ...owner, rosterId, name: meta.name, period: meta.period, assumptions: START,
+    ...owner, rosterId, name: meta.name, period: meta.period, periodKey: periodKey(meta.period), assumptions: START,
     version: 1, solvedVersion: 0, unclearAtStart: 0, complete: true,
   });
   let row = 0;
@@ -128,14 +128,14 @@ export const createFromUpload = mutation({
     const org = await requireOrg(ctx, args.orgId);
     await limits.limit(ctx, "upload", { key: org.ownerSubject, throws: true });
     if ((args.members === undefined) === (args.sourceBatchId === undefined)) {
-      throw new ConvexError("Choose one member list for this batch.");
+      throw new ConvexError("Choose one member list for this period.");
     }
     const prior = args.sourceBatchId ? await previousList(ctx, org._id, args.sourceBatchId) : null;
     const rows = args.members ?? prior?.members;
-    if (!rows) throw new ConvexError("This member list is unavailable. Choose another batch or upload a CSV.");
+    if (!rows) throw new ConvexError("This member list is unavailable. Choose a different period or upload a CSV.");
     if (args.startEmpty && args.transfers.length) throw new ConvexError("Choose either a bank export or an empty payment list.");
     if (!rows.length || (!args.transfers.length && !args.startEmpty)) throw new ConvexError("The member list and bank export each need at least one row.");
-    if (rows.length > 1500 || args.transfers.length > 2500) throw new ConvexError("That is more than one batch can hold: 1,500 members and 2,500 transfers.");
+    if (rows.length > 1500 || args.transfers.length > 2500) throw new ConvexError("A period can hold up to 1,500 members and 2,500 payments.");
     const members = prior?.members ?? rows.map((m, i) => ({
       code: clean(m.code, 24) || "M" + String(i + 1).padStart(3, "0"), name: clean(m.name, 80),
       household: clean(m.household, 60), due: Math.round(m.due),
@@ -144,7 +144,17 @@ export const createFromUpload = mutation({
       date: clean(t.date, 10), amount: Math.round(t.amount), sender: clean(t.sender, 80), reference: clean(t.reference, 140),
     })).filter((t) => t.amount > 0);
     if (!members.length || (!transfers.length && !args.startEmpty)) throw new ConvexError("No usable rows: check the amount columns.");
-    return createBatch(ctx, { orgId: org._id }, { name: clean(args.name, 80) || org.name, period: clean(args.period, 40), source: prior?.source ?? "csv" }, members, transfers);
+    const period = tidy(args.period);
+    if (!period || period.length > 40) throw new ConvexError("Enter a period name of up to 40 characters.");
+    // Check older names and concurrent starts in the same transaction as creation.
+    const key = periodKey(period);
+    const named = (label?: string) => ctx.db.query("batches")
+      .withIndex("by_period", (q) => q.eq("orgId", org._id).eq("periodKey", label));
+    const [existing, legacy] = await Promise.all([named(key).first(), named().take(MAX_ROWS)]);
+    if (existing || legacy.some((b) => periodKey(b.period) === key)) {
+      throw new ConvexError("This period already exists. Open it from My groups or use a different name.");
+    }
+    return createBatch(ctx, { orgId: org._id }, { name: clean(args.name, 80) || org.name, period, source: prior?.source ?? "csv" }, members, transfers);
   },
 });
 
@@ -157,7 +167,7 @@ async function editable(ctx: MutationCtx, args: { batchId: Id<"batches">; versio
   const { batch } = found;
   if (!batch.orgId || batch.demoSessionId) throw new ConvexError("Open a group you manage to update its dues.");
   if (batch.version !== args.version || batch.solvedVersion !== batch.version) {
-    throw new ConvexError("This batch changed. Close this form and check the latest entries first.");
+    throw new ConvexError("This period changed. Close this form and check the latest entries first.");
   }
   await limits.limit(ctx, "answer", { key: batch._id, throws: true });
   return found;
@@ -195,13 +205,13 @@ export const addPayment = mutation({
       throw new ConvexError("Check the date, amount, sender and reference.");
     }
     const ledger = await readLedger(ctx, batch);
-    if (ledger.transfers.length >= MAX_ROWS) throw new ConvexError("This batch already has 2,500 transfers.");
+    if (ledger.transfers.length >= MAX_ROWS) throw new ConvexError("This period already has 2,500 payments.");
     if (!args.distinctPayment && ledger.transfers.some((t) => sameBankRow(t, row))) {
       throw new ConvexError("An identical transfer already exists. Check the bank statement first.");
     }
     const ids = new Set(memberIds);
     const selected = ledger.members.filter((m) => ids.has(m._id));
-    if (selected.length !== memberIds.length) throw new ConvexError("Select distinct members of this batch.");
+    if (selected.length !== memberIds.length) throw new ConvexError("Select distinct members of this period.");
     const { balances } = reportSnapshot(ledger);
     const one = selected.length === 1 ? selected[0] : undefined;
     const owing = selected.reduce((sum, m) => sum + (balances.get(m._id) ?? m.due), 0);

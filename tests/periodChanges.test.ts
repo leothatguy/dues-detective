@@ -37,6 +37,18 @@ describe("updating a live dues period", () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
+  it("rejects another copy of the same dues period, including from a second tab", async () => {
+    const { t, owner, orgId, batchId: sourceBatchId } = await club();
+    await t.run((ctx) => ctx.db.patch("batches", sourceBatchId, { periodKey: undefined }));
+    const copy = (period: string) => owner.mutation(api.batches.createFromUpload, {
+      orgId, sourceBatchId, period, transfers: [], name: "Lakes", startEmpty: true,
+    });
+    await expect(copy("  nOv ")).rejects.toThrow(/already exists/);
+    await expect(copy("   ")).rejects.toThrow(/period name/);
+    const starts = await Promise.allSettled([copy("First   term"), copy("FIRST term")]);
+    expect(starts.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+
   it("opens an empty period only when requested and accepts the first later payment", async () => {
     const { owner, orgId, batchId: sourceBatchId } = await club();
     const start = { orgId, sourceBatchId, name: "Lakes", period: "Dec", startEmpty: true };

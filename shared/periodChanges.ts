@@ -2,6 +2,7 @@ import { normalise } from "../convex/matching";
 
 type BankRow = { date: string; amount: number; sender: string; reference: string };
 export const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
+export const periodKey = (value: string) => tidy(value).toLowerCase();
 const key = (value: string) => tidy(value).toUpperCase();
 
 export function sameBankRow(a: BankRow, b: BankRow) {

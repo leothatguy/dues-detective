@@ -71,6 +71,7 @@ export default defineSchema({
     rosterId: v.id("rosters"),
     name: v.string(),
     period: v.string(),
+    periodKey: v.optional(v.string()),
     assumptions: vAssumptions,
     version: v.number(), // raised with every answer and every switch
     solvedVersion: v.number(), // the version the labels on screen belong to
@@ -81,7 +82,7 @@ export default defineSchema({
     })),
     ledgers: v.optional(v.number()), // valid ledgers in the largest unclear group, if countable
     complete: v.boolean(), // false when a group was too large for the in-transaction check
-  }).index("by_org", ["orgId"]).index("by_demo", ["demoSessionId"]),
+  }).index("by_org", ["orgId"]).index("by_period", ["orgId", "periodKey"]).index("by_demo", ["demoSessionId"]),
   transfers: defineTable({
     batchId: v.id("batches"),
     row: v.number(),

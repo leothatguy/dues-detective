@@ -69,7 +69,7 @@ describe("a private reply to one treasurer", () => {
     expect(await other.query(links.current, input)).toBeNull();
     await expect(other.mutation(links.create, create)).rejects.toThrow(/access/);
     await expect(other.mutation(links.revoke, { ...input, requestId: link.request })).rejects.toThrow(/access/);
-    const batchId = await owner.mutation(api.batches.createFromUpload, upload);
+    const batchId = await owner.mutation(api.batches.createFromUpload, { ...upload, period: "November" });
     await expect(owner.mutation(links.create, { ...create, batchId })).rejects.toThrow(/changed/);
     expect(await t.query(links.availability, { ...link, key: newKey() })).toBeNull();
     expect(await t.mutation(links.respond, { ...link, key: newKey(), message })).toBe("closed");
