@@ -15,13 +15,15 @@
  *
  * Rules: a member is paid at most once; one transfer may cover several members
  * of one household; the reference text is evidence, the sender name is only a
- * hint (a parent or spouse often pays). Two switches are the treasurer's call:
- * "every transfer is dues" and "amounts are paid in full".
+ * hint (a parent or spouse often pays). Three settings are the treasurer's call:
+ * "every transfer is dues", "amounts are paid in full" and how far an amount
+ * may differ from the dues (bank fees, rounding) and still count as full.
  */
 
 export type Member = { id: string; code: string; name: string; household: string; due: number };
 export type Transfer = { id: string; date: string; amount: number; sender: string; reference: string };
-export type Assumptions = { everyTransferIsDues: boolean; paidInFull: boolean };
+/** `tolerance` is in minor units. It is used only when no dues add up exactly. */
+export type Assumptions = { everyTransferIsDues: boolean; paidInFull: boolean; tolerance?: number };
 export type Answer =
   | { kind: "confirm"; transferId: string; memberIds: string[] }
   | { kind: "ruleOut"; transferId: string; memberId: string }
@@ -33,8 +35,9 @@ export type TransferLabel =
 export type MemberLabel = "paid" | "partPaid" | "unpaid" | "depends" | "conflict";
 export type Status = "paid" | "partPaid" | "unpaid";
 
-/** One possible match. Empty memberIds means "this transfer is not dues". */
-export type Option = { memberIds: string[]; part: boolean; possible: boolean | null };
+/** One possible match. Empty memberIds means "this transfer is not dues".
+ * `near` is how far the dues exceed the amount when the match relies on the allowed difference. */
+export type Option = { memberIds: string[]; part: boolean; possible: boolean | null; near?: number };
 export type TransferResult = {
   transferId: string; label: TransferLabel; evidence: Evidence; why: string;
   options: Option[]; group: number | null; checked: boolean;
@@ -46,7 +49,7 @@ export type MemberResult = {
 };
 export type Question = {
   transferId: string; group: number; settlesAtLeast: number; unclearTransfers: number;
-  exact: boolean; options: { memberIds: string[]; part: boolean; settles: number }[];
+  exact: boolean; options: { memberIds: string[]; part: boolean; settles: number; near?: number }[];
 };
 /** Transfers that had to be solved together. `unclear` means more than one valid ledger. */
 export type Group = { id: number; transferIds: string[]; ledgers: number | null; conflict: boolean; unclear: boolean };
@@ -131,7 +134,7 @@ export function solve(input: SolveInput): Solution {
       ledgerA: statusName(mA[i]), ledgerB: statusName(mB[i]),
     };
   });
-  explain(transfers, members, cands, tOut, mOut, names);
+  explain(transfers, members, cands, tOut, mOut, names, assumptions.tolerance ?? 0);
 
   questions.sort((a, b) => b.settlesAtLeast - a.settlesAtLeast || a.options.length - b.options.length);
   return {
@@ -192,7 +195,7 @@ class Names {
   }
 }
 
-type Opt = { m: number[]; part: boolean; notDues: boolean; hint: number };
+type Opt = { m: number[]; part: boolean; notDues: boolean; hint: number; near: number };
 type Candidates = {
   evidence: Evidence; options: Opt[]; skipped: "notDues" | null;
   named: number[]; token: string; ruledOut: number[];
@@ -219,11 +222,11 @@ function indexAnswers(answers: Answer[], names: Names): AnswerIndex {
   return out;
 }
 
-/** Every subset of `pool` (one household) that adds up to `target` and touches `must`. */
-function subsetsThatAddUp(pool: number[], must: Set<number> | null, target: number, members: Member[]): number[][] {
+/** Every subset of `pool` (one household) that adds up to `target`, give or take `slack`, and touches `must`. */
+function subsetsThatAddUp(pool: number[], must: Set<number> | null, target: number, members: Member[], slack = 0): number[][] {
   const out: number[][] = [];
   if (pool.length > 12) {
-    for (const i of pool) if (members[i].due === target && (!must || must.has(i))) out.push([i]);
+    for (const i of pool) if (Math.abs(members[i].due - target) <= slack && (!must || must.has(i))) out.push([i]);
     return out;
   }
   for (let mask = 1; mask < 1 << pool.length; mask++) {
@@ -231,7 +234,7 @@ function subsetsThatAddUp(pool: number[], must: Set<number> | null, target: numb
     for (let b = 0; b < pool.length; b++) {
       if (mask & (1 << b)) { sum += members[pool[b]].due; if (must?.has(pool[b])) touches = true; }
     }
-    if (sum !== target || !touches) continue;
+    if (Math.abs(sum - target) > slack || !touches) continue;
     const set: number[] = [];
     for (let b = 0; b < pool.length; b++) if (mask & (1 << b)) set.push(pool[b]);
     out.push(set);
@@ -276,13 +279,22 @@ export function unmatchedEvidence(members: Member[], rows: Pick<Transfer, "amoun
   return { ids, unidentifiedAmounts };
 }
 
+/** Who a reference names. The member list is read once for many rows. */
+export function referenceReader(members: Member[]) {
+  const names = new Names(members);
+  return (reference: string) => readReference(reference, names).anchor.map((i) => members[i].id);
+}
+
 function candidatesFor(t: Transfer, members: Member[], names: Names, a: Assumptions, ans: AnswerIndex): Candidates {
   const base: Candidates = { evidence: "none", options: [], skipped: null, named: [], token: "", ruledOut: [] };
   if (ans.notDues.has(t.id)) return { ...base, evidence: "answer", skipped: "notDues" };
+  const tolerance = a.tolerance ?? 0;
+  const owed = (s: number[]) => s.reduce((sum, i) => sum + members[i].due, 0);
   const confirmed = ans.confirm.get(t.id);
   if (confirmed) {
-    const sum = confirmed.reduce((s, i) => s + members[i].due, 0);
-    return { ...base, evidence: "answer", options: [{ m: confirmed, part: sum > t.amount, notDues: false, hint: 0 }] };
+    const short = owed(confirmed) - t.amount;
+    const near = Math.abs(short) <= tolerance ? short : 0;
+    return { ...base, evidence: "answer", options: [{ m: confirmed, part: short > tolerance, notDues: false, hint: 0, near }] };
   }
 
   const { evidence, named, anchor, token } = readReference(t.reference, names);
@@ -290,36 +302,42 @@ function candidatesFor(t: Transfer, members: Member[], names: Names, a: Assumpti
   const sets: number[][] = [];
   const seen = new Set<string>();
   const push = (s: number[]) => { const k = s.join(","); if (!seen.has(k)) { seen.add(k); sets.push(s); } };
-
-  if (anchor.length) {
-    // The transfer pays for someone it names, perhaps with others in the same household.
-    const must = new Set(anchor);
-    const done = new Set<number[]>();
-    for (const i of anchor) {
-      const pool = names.householdOf[i];
-      if (done.has(pool)) continue;
-      done.add(pool);
-      subsetsThatAddUp(pool, must, t.amount, members).forEach(push);
+  const collect = (slack: number) => {
+    if (anchor.length) {
+      // The transfer pays for someone it names, perhaps with others in the same household.
+      const must = new Set(anchor);
+      const done = new Set<number[]>();
+      for (const i of anchor) {
+        const pool = names.householdOf[i];
+        if (done.has(pool)) continue;
+        done.add(pool);
+        subsetsThatAddUp(pool, must, t.amount, members, slack).forEach(push);
+      }
+    } else {
+      // Nothing usable in the reference: anyone whose amount fits.
+      for (const pool of names.households.values()) subsetsThatAddUp(pool, null, t.amount, members, slack).forEach(push);
     }
-  } else {
-    // Nothing usable in the reference: anyone whose amount fits.
-    for (const pool of names.households.values()) subsetsThatAddUp(pool, null, t.amount, members).forEach(push);
-  }
+  };
+  collect(0);
+  // The allowed difference is a fallback. A transfer that fits someone exactly
+  // keeps exactly the options it had, so the setting never unsettles it.
+  const slack = sets.length ? 0 : tolerance;
+  if (slack) collect(slack);
 
   const hintOf = (s: number[]) =>
     s.reduce((n, i) => n + names.all[i].filter((w) => senderSet.has(w)).length, 0);
-  let options: Opt[] = sets.map((m) => ({ m, part: false, notDues: false, hint: hintOf(m) }));
+  let options: Opt[] = sets.map((m) => ({ m, part: false, notDues: false, hint: hintOf(m), near: owed(m) - t.amount }));
   if (!a.paidInFull) {
     const pool = anchor.length ? anchor : members.map((_, i) => i);
     for (const i of pool) {
-      if (members[i].due > t.amount && t.amount > 0) options.push({ m: [i], part: true, notDues: false, hint: hintOf([i]) - 0.5 });
+      if (members[i].due - t.amount > slack && t.amount > 0) options.push({ m: [i], part: true, notDues: false, hint: hintOf([i]) - 0.5, near: 0 });
     }
   }
   const ruled = ans.ruleOut.get(t.id);
   if (ruled) options = options.filter((o) => !o.m.some((i) => ruled.has(i)));
   options.sort((x, y) => y.hint - x.hint || x.m.length - y.m.length || x.m[0] - y.m[0]);
   // With "every transfer is dues" off, a transfer with no usable reference may be something else.
-  if (!a.everyTransferIsDues && evidence === "none") options.push({ m: [], part: false, notDues: true, hint: -1 });
+  if (!a.everyTransferIsDues && evidence === "none") options.push({ m: [], part: false, notDues: true, hint: -1, near: 0 });
 
   return { evidence, options, skipped: null, named, token, ruledOut: ruled ? [...ruled] : [] };
 }
@@ -571,7 +589,7 @@ function pickQuestion(
     const options = cands[gt].options
       .map((o, j) => ({ o, j }))
       .filter(({ j }) => r.feasible[k][j] !== 0)
-      .map(({ o, j }) => ({ memberIds: o.m.map((i) => members[i].id), part: o.part, settles: settles(j) }));
+      .map(({ o, j }) => ({ memberIds: o.m.map((i) => members[i].id), part: o.part, settles: settles(j), ...(o.near ? { near: o.near } : {}) }));
     return {
       transferId: transfers[gt].id, group: groupId, exact, unclearTransfers: asks.length,
       settlesAtLeast: options.length ? Math.min(...options.map((o) => o.settles)) : 0, options,
@@ -638,7 +656,7 @@ function statusName(s: number): Status {
 
 function baseTransferResult(t: Transfer, c: Candidates, names: Names): TransferResult {
   const options: Option[] = c.options.map((o) => ({
-    memberIds: o.m.map((i) => names.members[i].id), part: o.part, possible: null,
+    memberIds: o.m.map((i) => names.members[i].id), part: o.part, possible: null, ...(o.near ? { near: o.near } : {}),
   }));
   const label: TransferLabel = c.skipped === "notDues" ? "notDues" : "fitsNoOne";
   return { transferId: t.id, label, evidence: c.evidence, why: "", options, group: null, checked: true, ledgerA: null, ledgerB: null };
@@ -646,12 +664,14 @@ function baseTransferResult(t: Transfer, c: Candidates, names: Names): TransferR
 
 function explain(
   transfers: Transfer[], members: Member[], cands: Candidates[],
-  tOut: TransferResult[], mOut: MemberResult[], names: Names,
+  tOut: TransferResult[], mOut: MemberResult[], names: Names, tolerance: number,
 ): void {
   const payers = members.map(() => [] as { t: number; sharedPart: boolean }[]);
   const misfit = new Map<number, number>(); // member -> a transfer that names them but does not fit
   cands.forEach((c, ti) => { if (tOut[ti].label === "fitsNoOne") c.named.forEach((mi) => misfit.set(mi, ti)); });
   const people = (o: Opt) => names.list(o.m);
+  const off = (o: Opt) => `${money(Math.abs(o.near))} ${o.near > 0 ? "under" : "over"}`;
+  const exactly = tolerance ? `within ${money(tolerance)} of` : "exactly";
   const orList = (parts: string[]) => (parts.length <= 1 ? parts.join("") : parts.slice(0, -1).join(", ") + " or " + parts[parts.length - 1]);
 
   tOut.forEach((out, ti) => {
@@ -672,19 +692,20 @@ function explain(
       case "fitsNoOne":
         out.why = c.ruledOut.length ? "You ruled out everyone this could be for."
           : c.named.length ? `${basis} of ${names.list(c.named)}, who owes ${orList([...new Set(c.named.map((i) => money(members[i].due)))])}, not ${money(t.amount)}.`
-          : c.evidence === "partName" ? `${basis}, but no member or household with that name owes exactly ${money(t.amount)}.`
-          : `${basis}, and no member or household owes exactly ${money(t.amount)}.`;
+          : c.evidence === "partName" ? `${basis}, but no member or household with that name owes ${exactly} ${money(t.amount)}.`
+          : `${basis}, and no member or household owes ${exactly} ${money(t.amount)}.`;
         break;
       case "conflict":
         out.why = `${basis}${c.options.length === 1 ? ` (${people(c.options[0])})` : ""}, but the transfers in this group cannot all be dues: more payments than people who could have made them.`;
         break;
       case "placed": {
         const o = open[0];
-        const amount = o.part
-          ? `Part payment of ${money(t.amount)} towards ${money(o.m.reduce((sum, i) => sum + members[i].due, 0))} due for ${people(o)}.`
+        const due = money(o.m.reduce((sum, i) => sum + members[i].due, 0));
+        const amount = o.part ? `Part payment of ${money(t.amount)} towards ${due} due for ${people(o)}.`
+          : o.near ? `${money(t.amount)} is ${off(o)} the ${due} owed, inside the difference you allow.`
           : "";
         out.why = c.options.filter((x) => !x.notDues).length === 1
-          ? (c.evidence === "none" ? `${basis}, but only ${people(o)} owes exactly ${money(t.amount)}.`
+          ? (c.evidence === "none" ? `${basis}, but only ${people(o)} owes ${o.near ? "close to" : "exactly"} ${money(t.amount)}.`
             : c.evidence === "answer" ? `You confirmed this is for ${people(o)}.`
             : `${basis}, and the amount fits ${people(o)}.`)
           : `${basis}. It could have been for others too, but they are covered by other transfers in every valid matching, which leaves ${people(o)}.`;
@@ -695,7 +716,7 @@ function explain(
         out.why = `${basis}. It could be for ${orList(open.map(people))}, but the same people end up paid either way.`;
         break;
       case "needsQuestion": {
-        const parts = open.slice(0, 6).map((o) => (o.notDues ? "not dues at all" : people(o) + (o.part ? " (part payment)" : "")));
+        const parts = open.slice(0, 6).map((o) => (o.notDues ? "not dues at all" : people(o) + (o.part ? " (part payment)" : o.near ? ` (${off(o)})` : "")));
         if (open.length > 6) parts.push(`${open.length - 6} more`);
         out.why = out.checked
           ? `${basis}. It could be for ${orList(parts)}, and the answer changes who is marked paid.`

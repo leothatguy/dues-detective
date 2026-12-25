@@ -21,12 +21,13 @@ export function solvePayments(input: SolveInput) {
   const bundled = new Map<string, { rows: Transfer[]; total: number; name: string; due: number }>();
   const byMember = new Map(input.members.map((m) => [m.id, m]));
   const omitted = new Set<string>();
+  const tolerance = input.assumptions.tolerance ?? 0;
   for (const [id, rows] of groups) {
     if (rows.length < 2) continue;
     const member = byMember.get(id);
     const total = rows.reduce((n, row) => n + row.amount, 0);
     // Keep overpayments in the original solver so they show up as conflicts.
-    if (!member || total > member.due || !Number.isSafeInteger(total)) continue;
+    if (!member || total > member.due + tolerance || !Number.isSafeInteger(total)) continue;
     bundled.set(rows[0].id, { rows, total, name: member.name, due: member.due });
     for (const row of rows.slice(1)) omitted.add(row.id);
   }

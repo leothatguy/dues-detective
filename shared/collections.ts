@@ -6,7 +6,7 @@ type Member = {
 };
 type Transfer = {
   _id: string; amount: number; reference: string;
-  mark: { label: string; checked: boolean } | null;
+  mark: { label: string; checked: boolean; options?: { memberIds: string[]; possible: boolean | null; near?: number }[] } | null;
 };
 type Ledger = {
   batch: { version: number; solvedVersion: number; complete: boolean };
@@ -20,7 +20,9 @@ type Ledger = {
 export function collections({ batch, run, members, transfers }: Ledger) {
   const disputed = run?.batchVersion === batch.version && run.status === "disagreed";
   const ready = batch.version === batch.solvedVersion && !disputed;
-  const totals = { due: 0, collected: 0, outstanding: 0, unresolved: 0, paid: 0, owing: 0, reviewing: 0 };
+  // `difference` is dues counted as paid in full minus the money that arrived for them.
+  const totals = { due: 0, collected: 0, outstanding: 0, unresolved: 0, paid: 0, owing: 0, reviewing: 0, difference: 0 };
+  const settled = new Map<string, number>();
   const balances = new Map<string, number>();
   const payments = new Map(transfers.map((t) => [t._id, t]));
   const partial = new Map<string, Member[]>();
@@ -36,6 +38,7 @@ export function collections({ batch, run, members, transfers }: Ledger) {
         balances.set(m._id, 0);
         totals.collected += m.due;
         totals.paid++;
+        if (mark.paidBy) settled.set(mark.paidBy, (settled.get(mark.paidBy) ?? 0) + 1);
         continue;
       }
       if (mark.label === "unpaid" && !unmatched.has(m._id)) {
@@ -52,6 +55,15 @@ export function collections({ batch, run, members, transfers }: Ledger) {
     }
     totals.unresolved += m.due;
     totals.reviewing++;
+  }
+
+  // A payment inside the allowed difference settles the dues in full. Count
+  // the money that arrived, once, and keep the bank fee or rounding apart.
+  for (const [id, members] of settled) {
+    const open = payments.get(id)?.mark?.options?.filter((o) => o.possible !== false) ?? [];
+    const near = open.length === 1 && open[0].memberIds.length === members ? open[0].near ?? 0 : 0;
+    totals.collected -= near;
+    totals.difference += near;
   }
 
   // A confirmed household transfer can have a known total but no individual
