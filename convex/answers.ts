@@ -36,7 +36,7 @@ export const give = mutation({
       if (!member || member.rosterId !== batch.rosterId) throw new ConvexError("That member is not on this batch's list.");
       due += member.due;
     }
-    if (args.kind === "confirm" && transfer.amount > due) {
+    if (args.kind === "confirm" && transfer.amount > due + (batch.assumptions.tolerance ?? 0)) {
       throw new ConvexError("The transfer exceeds the selected dues. Review who else the payment covers.");
     }
     // A new decision about a transfer replaces the earlier one (rule-outs add up).

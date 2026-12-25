@@ -149,6 +149,39 @@ describe("updating a live dues period", () => {
     expect((await read()).members).toHaveLength(9);
   });
 
+  it("carries each clear unpaid balance into the next period and leaves unclear ones behind", async () => {
+    const { owner, orgId, batchId, read, pay } = await club();
+    const start = await read();
+    await pay(1, { ...first, reference: "OK2", amount: 2000, date: "2026-11-05" }, [start.members[1]._id]);
+    // Nobody is named by this transfer, so Chi to Grace are undecided: any one of them could have paid.
+    await pay(2, { ...first, reference: "", date: "2026-11-06" });
+    const list = await owner.query(api.batches.memberList, { orgId, batchId });
+    expect(list).toMatchObject({ count: 7, totalDue: 24500, carry: { members: 1, total: 1500, unclear: 5 } });
+    const next = (period: string, sourceBatchId: Id<"batches">, carry?: boolean) => owner.mutation(api.batches.createFromUpload, {
+      orgId, sourceBatchId, name: "Lakes", period, startEmpty: true, transfers: [], carry,
+    });
+    const dec = (await owner.query(api.batches.board, { batchId: await next("Dec", batchId, true) }))!;
+    expect(dec.batch.carriedFrom).toBe("Nov");
+    expect(dec.members.map((m) => [m.due, m.carried])).toEqual([
+      [3500, undefined], [5000, 1500], ...Array.from({ length: 5 }, () => [3500, undefined]),
+    ]);
+    // Ben pays the December dues only: the carried part stays owed.
+    await owner.mutation(api.batches.addPayment, { ...first, batchId: dec.batch._id, version: 1, reference: "OK2", memberIds: [dec.members[1]._id] });
+    const paid = (await owner.query(api.batches.board, { batchId: dec.batch._id }))!;
+    expect(reportSnapshot(paid).balances.get(dec.members[1]._id)).toBe(1500);
+
+    // A later copy starts again from each person's own dues, with or without the balance.
+    const jan = (await owner.query(api.batches.board, { batchId: await next("Jan", dec.batch._id, true) }))!;
+    expect(jan.batch.carriedFrom).toBe("Dec");
+    expect(jan.members.slice(0, 3).map((m) => [m.due, m.carried])).toEqual([[7000, 3500], [5000, 1500], [7000, 3500]]);
+    const plain = (await owner.query(api.batches.board, { batchId: await next("Feb", dec.batch._id) }))!;
+    expect(plain.batch.carriedFrom).toBeUndefined();
+    expect(plain.members.every((m) => m.due === 3500 && m.carried === undefined)).toBe(true);
+    await expect(owner.mutation(api.batches.createFromUpload, {
+      orgId, name: "Lakes", period: "Mar", members: family, startEmpty: true, transfers: [], carry: true,
+    })).rejects.toThrow(/earlier period/);
+  });
+
   it("rejects stale edits, accidental duplicates, invalid amounts and other owners", async () => {
     const { batchId, owner, pay, t, read } = await club();
     await expect(pay(1, { ...first, reference: " ok1 " })).rejects.toThrow(/identical/);

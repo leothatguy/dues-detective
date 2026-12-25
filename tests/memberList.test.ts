@@ -30,7 +30,8 @@ describe("reusing a member list", () => {
   it("previews only ten member rows and totals the entire list", async () => {
     const { owner, source } = await setup();
     expect(await owner.query(api.batches.memberList, source)).toEqual({
-      count: 12, totalDue: 12066, preview: members.slice(0, 10),
+      count: 12, totalDue: 12066, preview: members.slice(0, 10).map((m, i) => ({ ...m, owed: i ? m.due : 0 })),
+      carry: { members: 11, total: 11066, unclear: 0 },
     });
   });
 

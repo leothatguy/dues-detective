@@ -11,7 +11,7 @@ import { ConvexError, v } from "convex/values";
 import { demoClub, demoMembers, demoTransfers } from "../shared/demoBatch";
 import { reportSnapshot } from "../shared/collections";
 import { explainDecision } from "../shared/explanation";
-import { newMembers, periodKey, sameBankRow, tidy, validAmount, validDate } from "../shared/periodChanges";
+import { bankImport, bankRow, newMembers, periodKey, sameBankRow, tidy, validAmount, validDate } from "../shared/periodChanges";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { openBatch, readLedger, requireBatch, requireOrg } from "./orgs";
@@ -20,6 +20,7 @@ import { limits, resolve } from "./solve";
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = { everyTransferIsDues: true, paidInFull: true };
+const MAX_TOLERANCE = 1_000_000; // minor units
 
 /** Everything the board shows, in one reactive read. Null if the caller may not open the batch. */
 export const board = query({
@@ -37,6 +38,7 @@ export const board = query({
     return {
       ...ledger,
       isDemo: !!batch.demoSessionId,
+      isOwner: found.owner,
       orgName: org?.name ?? demoClub.name,
       canWriteSheet: batch.demoSessionId ? !!env.DEMO_SHEET_ID && !!env.COMPOSIO_API_KEY : !!org?.sheetId && !!org?.sheetConnected,
       answers,
@@ -45,19 +47,20 @@ export const board = query({
   },
 });
 
-type NewMember = { code: string; name: string; household: string; due: number };
+type NewMember = { code: string; name: string; household: string; due: number; carried?: number };
 type NewTransfer = { date: string; amount: number; sender: string; reference: string };
 
 async function createBatch(
   ctx: MutationCtx,
   owner: { orgId?: Id<"orgs">; demoSessionId?: Id<"demoSessions"> },
-  meta: { name: string; period: string; source: "demo" | "csv" | "sheet" },
+  meta: { name: string; period: string; source: "demo" | "csv" | "sheet"; carriedFrom?: string },
   members: NewMember[], transfers: NewTransfer[],
 ): Promise<Id<"batches">> {
   const rosterId = await ctx.db.insert("rosters", { ...owner, source: meta.source, memberCount: members.length });
   for (const m of members) await ctx.db.insert("members", { rosterId, ...m });
   const batchId = await ctx.db.insert("batches", {
-    ...owner, rosterId, name: meta.name, period: meta.period, periodKey: periodKey(meta.period), assumptions: START,
+    ...owner, rosterId, name: meta.name, period: meta.period, periodKey: periodKey(meta.period),
+    carriedFrom: meta.carriedFrom, assumptions: START,
     version: 1, solvedVersion: 0, unclearAtStart: 0, complete: true,
   });
   let row = 0;
@@ -89,18 +92,25 @@ const clean = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0,
 
 // Always load the original list inside the write transaction. A preview can
 // outlive the batch in another browser tab, and its rows are never trusted.
+// `due` is each person's own dues for one period. `owed` is what they still
+// owe in that period, and only when its evidence supports a single amount.
 async function previousList(ctx: QueryCtx, orgId: Id<"orgs">, batchId: Id<"batches">) {
   const found = await openBatch(ctx, batchId, undefined);
   if (!found || found.batch.orgId !== orgId) return null;
   const roster = await ctx.db.get("rosters", found.batch.rosterId);
   if (!roster || roster.orgId !== orgId || roster.demoSessionId || roster.source === "demo" ||
       roster.memberCount < 1 || roster.memberCount > 1500) return null;
-  const rows = await ctx.db.query("members").withIndex("by_roster", (q) => q.eq("rosterId", roster._id)).take(1501);
-  if (rows.length !== roster.memberCount) return null;
-  return {
-    source: roster.source,
-    members: rows.map(({ code, name, household, due }) => ({ code, name, household, due })),
-  };
+  const ledger = await readLedger(ctx, found.batch);
+  if (ledger.members.length !== roster.memberCount) return null;
+  const { balances } = reportSnapshot(ledger);
+  const carry = { members: 0, total: 0, unclear: 0 };
+  const members = ledger.members.map(({ _id, code, name, household, due, carried }) => {
+    const owed = balances.get(_id);
+    if (owed === undefined) carry.unclear++;
+    else if (owed > 0) { carry.members++; carry.total += owed; }
+    return { code, name, household, due: due - (carried ?? 0), owed: owed ?? 0 };
+  });
+  return { source: roster.source, period: found.batch.period, members, carry };
 }
 
 export const memberList = query({
@@ -112,6 +122,7 @@ export const memberList = query({
       count: list.members.length,
       totalDue: list.members.reduce((sum, m) => sum + m.due, 0),
       preview: list.members.slice(0, 10),
+      carry: list.carry,
     };
   },
 });
@@ -122,6 +133,7 @@ export const createFromUpload = mutation({
     orgId: v.id("orgs"), name: v.string(), period: v.string(),
     members: v.optional(v.array(v.object({ code: v.string(), name: v.string(), household: v.string(), due: v.number() }))),
     sourceBatchId: v.optional(v.id("batches")), startEmpty: v.optional(v.boolean()),
+    carry: v.optional(v.boolean()), // add each person's clear unpaid balance to their dues
     transfers: v.array(v.object({ date: v.string(), amount: v.number(), sender: v.string(), reference: v.string() })),
   },
   handler: async (ctx, args) => {
@@ -136,7 +148,10 @@ export const createFromUpload = mutation({
     if (args.startEmpty && args.transfers.length) throw new ConvexError("Choose either a bank export or an empty payment list.");
     if (!rows.length || (!args.transfers.length && !args.startEmpty)) throw new ConvexError("The member list and bank export each need at least one row.");
     if (rows.length > 1500 || args.transfers.length > 2500) throw new ConvexError("A period can hold up to 1,500 members and 2,500 payments.");
-    const members = prior?.members ?? rows.map((m, i) => ({
+    if (args.carry && !prior) throw new ConvexError("Balances can only be carried from an earlier period.");
+    const carried = !!args.carry && !!prior?.carry.total;
+    const members: NewMember[] = prior?.members.map(({ owed, ...m }) =>
+      carried && owed ? { ...m, due: m.due + owed, carried: owed } : m) ?? rows.map((m, i) => ({
       code: clean(m.code, 24) || "M" + String(i + 1).padStart(3, "0"), name: clean(m.name, 80),
       household: clean(m.household, 60), due: Math.round(m.due),
     })).filter((m) => m.name && m.due > 0);
@@ -154,14 +169,16 @@ export const createFromUpload = mutation({
     if (existing || legacy.some((b) => periodKey(b.period) === key)) {
       throw new ConvexError("This period already exists. Open it from My groups or use a different name.");
     }
-    return createBatch(ctx, { orgId: org._id }, { name: clean(args.name, 80) || org.name, period, source: prior?.source ?? "csv" }, members, transfers);
+    return createBatch(ctx, { orgId: org._id }, {
+      name: clean(args.name, 80) || org.name, period, source: prior?.source ?? "csv", carriedFrom: carried ? prior?.period : undefined,
+    }, members, transfers);
   },
 });
 
 const edit = { batchId: v.id("batches"), version: v.number() };
 
-// Only the owner may extend a real period. A second submit or a stale tab
-// cannot append the same information against a newer version of the ledger.
+// Only a treasurer of the group may extend a real period. A second submit or a
+// stale tab cannot append the same information against a newer version of the ledger.
 async function editable(ctx: MutationCtx, args: { batchId: Id<"batches">; version: number }) {
   const found = await requireBatch(ctx, args.batchId, undefined);
   const { batch } = found;
@@ -215,8 +232,9 @@ export const addPayment = mutation({
     const { balances } = reportSnapshot(ledger);
     const one = selected.length === 1 ? selected[0] : undefined;
     const owing = selected.reduce((sum, m) => sum + (balances.get(m._id) ?? m.due), 0);
+    const slack = batch.assumptions.tolerance ?? 0;
     if (selected.some((m) => balances.get(m._id) === 0)) throw new ConvexError("A selected member is already paid. Review the earlier payment.");
-    if (selected.length && (amount > owing || (!one && (amount !== owing || selected.some((m) => m.mark?.label === "partPaid"))))) {
+    if (selected.length && (amount > owing + slack || (!one && (Math.abs(amount - owing) > slack || selected.some((m) => m.mark?.label === "partPaid"))))) {
       throw new ConvexError("A family payment must match the selected full dues. Record individual instalments separately.");
     }
     const prior = one?.mark?.label === "partPaid" && ledger.transfers.find((t) => t._id === one.mark?.paidBy);
@@ -226,7 +244,7 @@ export const addPayment = mutation({
     const required = prior && prior.mark?.evidence !== "answer" ? prior._id : undefined;
     if (args.confirmPrior !== required) throw new ConvexError("Check and confirm the earlier part payment before continuing.");
     const version = batch.version + 1;
-    const transferId = await ctx.db.insert("transfers", { ...row, batchId: batch._id, row: ledger.transfers.length });
+    const transferId = await ctx.db.insert("transfers", { ...row, batchId: batch._id, row: ledger.transfers.length, manual: true });
     const confirm = (id: Id<"transfers">) => ctx.db.insert("answers", {
       batchId: batch._id, transferId: id, kind: "confirm", memberIds, by: actor.id, byName: actor.name, atVersion: version,
     });
@@ -242,22 +260,62 @@ export const addPayment = mutation({
   },
 });
 
-/** Flip one of the two assumptions. Raises the version and re-labels in the same transaction. */
+/**
+ * Add a later bank file to an open period. Rows the period already holds are
+ * left out, so the same statement can be downloaded and added again as the
+ * month goes on. `separate` lists the rows the treasurer checked against a
+ * payment recorded by hand and wants added as well.
+ */
+export const addBankRows = mutation({
+  args: {
+    ...edit, separate: v.array(v.number()),
+    rows: v.array(v.object({ date: v.string(), amount: v.number(), sender: v.string(), reference: v.string() })),
+  },
+  handler: async (ctx, args) => {
+    const { batch } = await editable(ctx, args);
+    if (args.rows.length > MAX_ROWS) throw new ConvexError("A period can hold up to 2,500 payments.");
+    const rows = args.rows.map(bankRow);
+    if (!rows.every((row) => validAmount(row.amount))) throw new ConvexError("Check the amounts in this file.");
+    const ledger = await readLedger(ctx, batch);
+    const members = ledger.members.map((m) => ({ id: m._id, code: m.code, name: m.name, household: m.household, due: m.due }));
+    const { fresh, repeated, recorded } = bankImport(members, ledger.transfers, rows);
+    const chosen = new Set(args.separate);
+    const add = [...fresh, ...recorded.filter((r) => chosen.has(r.row)).map((r) => r.row)].sort((a, b) => a - b);
+    if (!add.length) throw new ConvexError("Every row of this file is already in the period.");
+    if (ledger.transfers.length + add.length > MAX_ROWS) {
+      throw new ConvexError("A period can hold up to 2,500 payments. Start a new period for the rest.");
+    }
+    let row = ledger.transfers.length;
+    for (const i of add) await ctx.db.insert("transfers", { batchId: batch._id, row: row++, ...rows[i] });
+    const version = batch.version + 1;
+    await ctx.db.patch("batches", batch._id, { version });
+    await resolve(ctx, { ...batch, version }, version);
+    return { added: add.length, repeated: repeated.length, held: recorded.length - (add.length - fresh.length) };
+  },
+});
+
+/** Change what counts as a match. Raises the version and re-labels in the same transaction. */
 export const setAssumptions = mutation({
   args: { batchId: v.id("batches"), demoToken: v.optional(v.string()), assumptions: vAssumptions },
   handler: async (ctx, args) => {
     const { batch } = await requireBatch(ctx, args.batchId, args.demoToken);
     await limits.limit(ctx, "answer", { key: batch._id, throws: true });
+    const slack = args.assumptions.tolerance ?? 0;
+    if (!Number.isSafeInteger(slack) || slack < 0 || slack > MAX_TOLERANCE) {
+      throw new ConvexError("Enter an allowed difference between 0.00 and 10,000.00.");
+    }
+    const assumptions = { ...args.assumptions, tolerance: slack || undefined };
     const version = batch.version + 1;
-    await ctx.db.patch("batches", batch._id, { assumptions: args.assumptions, version });
-    await resolve(ctx, { ...batch, assumptions: args.assumptions, version }, version);
+    await ctx.db.patch("batches", batch._id, { assumptions, version });
+    await resolve(ctx, { ...batch, assumptions, version }, version);
   },
 });
 
 export const remove = mutation({
   args: { batchId: v.id("batches"), demoToken: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const { batch } = await requireBatch(ctx, args.batchId, args.demoToken);
+    const { batch, owner } = await requireBatch(ctx, args.batchId, args.demoToken);
+    if (!owner) throw new ConvexError("Only the group's owner can delete a period.");
     await erase(ctx, batch);
   },
 });
