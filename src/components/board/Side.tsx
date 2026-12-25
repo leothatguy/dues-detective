@@ -121,6 +121,7 @@ function verification(data: BoardData) {
     case "agreed":
       return {
         title: "Cross-checked by a second solver",
+        compact: current.checks === undefined ? "Both solvers agree" : `Solvers agree · ${plural(current.checks, "check")}`,
         body: "CP-SAT checked the matches independently in Daytona. Both solvers agree.",
         detail: current.checks !== undefined && current.ms !== undefined
           ? `${plural(current.checks, "check")} · ${(current.ms / 1000).toFixed(1)} s` : undefined,
@@ -135,12 +136,14 @@ function verification(data: BoardData) {
     case "running":
       return {
         title: "Second solver is checking…",
+        compact: "Second solver checking…",
         body: "CP-SAT is checking the matches in Daytona. You can keep working.",
         tone: "text-action",
       };
     case "failed":
       return {
         title: "Second solver did not answer",
+        compact: "Second check unavailable",
         body: "Only the built-in check is available for this version.",
         tone: "text-amber",
       };
@@ -153,6 +156,14 @@ function verification(data: BoardData) {
         tone: "text-ink",
       };
   }
+}
+
+/** The same version and status rules apply when the sidebar is collapsed. */
+export function CompactCheck() {
+  const { data } = useBoard();
+  const check = verification(data);
+  if (!check.compact) return null;
+  return <span className={`block text-xs font-medium ${check.tone}`}>{check.compact}</span>;
 }
 
 function Check() {

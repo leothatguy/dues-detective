@@ -12,7 +12,7 @@ import { Members } from "../components/board/Members";
 import { LatestAnswer, Question } from "../components/board/Question";
 import { Report } from "../components/board/Report";
 import { choiceKey, reviewOptions } from "../components/board/review";
-import { Side } from "../components/board/Side";
+import { CompactCheck, Side } from "../components/board/Side";
 import { pinBatchDetails } from "../components/board/pinBatchDetails";
 import { Transfers } from "../components/board/Transfers";
 import { Button, Mark } from "../components/ui";
@@ -180,7 +180,10 @@ export function BoardPage({ batchId, token, onRestart, data }: {
           ]} />
         </div>
         <button className="summary-toggle" aria-expanded={details} aria-controls="batch-details" onClick={() => setDetails(!details)}>
-          <span>{plural(transfers.length, "transfer")} · {plural(members.length, "member")}</span>
+          <span className="text-left">
+            {plural(transfers.length, "transfer")} · {plural(members.length, "member")}
+            {!details && <CompactCheck />}
+          </span>
           <strong>{details ? "Hide details −" : "Batch details +"}</strong>
         </button>
         {error && <div role="alert" className="save-error">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
