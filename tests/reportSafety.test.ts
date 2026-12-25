@@ -125,7 +125,7 @@ describe("report safety", () => {
     }));
     const checked = await read();
     const compact = createElement(CompactCheck);
-    expect(preview(checked, compact)).toContain("Solvers agree · 34 checks");
+    expect(preview(checked, compact)).toContain("Agreed · 34 checks");
     const version = batch.version + 1;
     expect(preview({ ...checked, batch: { ...batch, version } }, compact)).toBe("");
     expect(preview({ ...checked, batch: { ...batch, version, solvedVersion: version } }, compact)).toBe("");
@@ -139,7 +139,7 @@ describe("report safety", () => {
     }));
     const html = preview(await read());
     expect(html).toContain("The two checks disagree.");
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Write report<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Save report<\/button>/);
     expect(html).toContain(saved.number);
     await expect(t.mutation(api.reports.create, args)).rejects.toThrow(/two checks disagree/);
     expect((await read()).reports).toHaveLength(1);
@@ -154,7 +154,7 @@ describe("report safety", () => {
     }));
     const html = preview(await read());
     expect(html).not.toContain("The two checks disagree.");
-    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Write report<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Save report<\/button>/);
     expect((await save()).totals.collected).toBeGreaterThan(0);
   });
 });

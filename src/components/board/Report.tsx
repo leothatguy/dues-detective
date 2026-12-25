@@ -10,6 +10,11 @@ import { Button, ButtonRow, OpenSheetButton } from "../ui";
 import { type BoardData, useBoard } from "./context";
 
 type Snapshot = BoardData["reports"][number];
+function fileName(period: string, kind: string) {
+  const title = period.trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  return `dues-${title ? title + "-" : ""}${kind}.csv`;
+}
+
 const savedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function Report() {
@@ -40,17 +45,38 @@ export function Report() {
 
   return (
     <section aria-label="Member reports" className="py-6 [overflow-wrap:anywhere]">
-      <h2 className="text-2xl font-semibold tracking-tight">Member report</h2>
+      <section className="mb-6" aria-labelledby="current-files">
+        <h2 id="current-files" className="text-2xl font-semibold tracking-tight">Export current data</h2>
+        <p className="mt-1 max-w-prose text-sm text-soft">
+          Download a CSV for {data.batch.period}. Unconfirmed amounts stay blank. You can reuse the member list and bank rows.
+        </p>
+        <ButtonRow className="mt-3">
+          <Button kind="primary" size="sm" disabled={!ready || disputed || busy}
+            onClick={() => downloadCsv(fileName(data.batch.period, `balances-v${version}`), balanceRows(data))}>
+            Balances CSV
+          </Button>
+          <Button size="sm" disabled={busy}
+            onClick={() => downloadCsv(fileName(data.batch.period, `members-v${version}`), memberRows(data.members))}>
+            Member list CSV
+          </Button>
+          <Button size="sm" disabled={busy}
+            onClick={() => downloadCsv(fileName(data.batch.period, `bank-v${version}`), bankRows(data.transfers))}>
+            Bank rows CSV
+          </Button>
+        </ButtonRow>
+      </section>
+
+      <h3 className="font-semibold tracking-tight">Keep a copy of this period</h3>
       <p className="mt-1 max-w-prose text-sm leading-relaxed text-soft">
-        Save a numbered copy of each member’s dues, payment status and reason. Later answers won’t change it.
+        A saved report keeps today’s payment status and explanation for each member, even if someone pays later.
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-y border-rule py-4">
         <div className="min-w-0 flex-1 basis-72 text-sm leading-relaxed">
-          <p className="font-semibold">Batch version {version} · {plural(data.members.length, "member")}</p>
+          <p className="font-semibold">Version {version} · {plural(data.members.length, "member")}</p>
           {!ready ? (
-            <p role="status">Waiting for this batch to finish updating.</p>
+            <p role="status">Waiting for this period to finish updating.</p>
           ) : disputed ? (
-            <p role="alert" className="text-brick">The two checks disagree. Review this batch before saving a report.</p>
+            <p role="alert" className="text-brick">The two checks disagree. Review this period before saving a report.</p>
           ) : (undecided > 0 || reviewNames.length > 0) && (
             <div className="text-amber">
               {undecided > 0 && <p>{plural(undecided, "member")} would be listed as undecided.</p>}
@@ -62,43 +88,21 @@ export function Report() {
           <p className="mt-1 text-soft">
             {data.canWriteSheet
               ? data.isDemo
-                ? "Writing a report can also send these fictional rows to a new tab in the shared demo Google Sheet."
-                : "Writing a report also requests a new tab in your group’s connected Google Sheet."
+                ? "Saving a report can also send these fictional rows to a new tab in the shared demo Google Sheet."
+                : "Saving a report also requests a new tab in your group’s connected Google Sheet."
               : data.isDemo
                 ? "CSV only. Google Sheets is unavailable for this demo."
-                : <>CSV only. For future reports, create or link a Google Sheet in <a className="font-medium text-action underline underline-offset-2" href="/groups" onClick={(event) => { event.preventDefault(); go("/groups"); }}>My groups</a>.</>}
+                : <>You can download a saved copy as CSV. To also write to Google Sheets, set it up in <a className="font-medium text-action underline underline-offset-2" href="/groups" onClick={(event) => { event.preventDefault(); go("/groups"); }}>My groups</a>.</>}
           </p>
         </div>
         <Button kind="primary" disabled={!ready || disputed || saving || busy} onClick={() => void withWrite(freeze)}>
-          {saving ? "Saving report…" : "Write report"}
+          {saving ? "Saving report…" : "Save report"}
         </Button>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-brick">{error}</p>}
       <p className="text-sm font-medium text-pine not-empty:mt-3" role="status">
         {saved && <>Report <span className="num">{saved.number}</span> saved. Your CSV is ready.</>}
       </p>
-
-      <section className="mt-6" aria-labelledby="current-files">
-        <h3 id="current-files" className="font-semibold tracking-tight">Download current data</h3>
-        <p className="mt-1 max-w-prose text-sm text-soft">
-          Download just this batch without saving a report or writing to Sheets. Unclear paid amounts and balances stay blank.
-          The member list and bank rows can be uploaded again.
-        </p>
-        <ButtonRow className="mt-3">
-          <Button size="sm" disabled={!ready || disputed || busy}
-            onClick={() => downloadCsv(`dues-balances-v${version}.csv`, balanceRows(data))}>
-            Balances CSV
-          </Button>
-          <Button size="sm" disabled={busy}
-            onClick={() => downloadCsv(`dues-members-v${version}.csv`, memberRows(data.members))}>
-            Member list CSV
-          </Button>
-          <Button size="sm" disabled={busy}
-            onClick={() => downloadCsv(`dues-bank-v${version}.csv`, bankRows(data.transfers))}>
-            Bank rows CSV
-          </Button>
-        </ButtonRow>
-      </section>
 
       <h3 className="mt-7 mb-3 font-semibold tracking-tight">Saved reports</h3>
       {!data.reports.length ? (
@@ -152,10 +156,10 @@ function SavedReport({ report }: { report: Snapshot }) {
     try {
       const snapshot = await convex.query(api.reports.get, { reportId: report._id, demoToken: token });
       if (!snapshot) {
-        setError("This report is no longer available. Reopen the batch to check your access.");
+        setError("This report is no longer available. Reopen the period to check your access.");
         return;
       }
-      downloadCsv(`dues-report-${snapshot.number}.csv`, savedRows(snapshot.rows));
+      downloadCsv(fileName(data.batch.period, `report-${snapshot.number}`), savedRows(snapshot.rows));
     } catch {
       setError("Could not download this CSV. Check your connection and try again.");
     } finally {

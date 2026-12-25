@@ -10,8 +10,11 @@ export function Side() {
   const { data } = useBoard();
   return (
     <aside aria-label="Checks and matching rules" className="min-w-0 divide-y divide-rule text-sm [overflow-wrap:anywhere]">
-      <Check />
-      <Assumptions key={data.batch._id} />
+      {data.transfers.length > 0 && <Check />}
+      <details className="py-1">
+        <summary className="min-h-11 py-3 font-medium hover:text-action">Matching settings</summary>
+        <Assumptions key={data.batch._id} />
+      </details>
       <details className="group py-1">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium hover:text-action">
           How matches work
@@ -66,7 +69,7 @@ function Assumptions() {
     setFailed(false);
     try {
       await set({ batchId: batch._id, demoToken: token, assumptions: draft.values });
-      reset("Assumptions saved. The batch has been checked again.");
+      reset("Settings saved. Balances updated.");
     } catch {
       setFailed(true);
     } finally {
@@ -76,7 +79,7 @@ function Assumptions() {
 
   return (
     <section className="py-5">
-      <h3 ref={heading} tabIndex={-1} className="mb-4 text-base font-semibold tracking-tight">Your assumptions</h3>
+      <h3 ref={heading} tabIndex={-1} className="mb-4 text-base font-semibold tracking-tight">Which payments should count?</h3>
       <div className="space-y-4">
         <Switch
           on={values.everyTransferIsDues} disabled={disabled} onChange={(v) => change({ everyTransferIsDues: v })}
@@ -92,7 +95,7 @@ function Assumptions() {
       {draft && (!stale || saving) && (
         <div className="mt-4 border-l-2 border-cobalt pl-3">
           <p className="text-[0.8125rem] leading-relaxed text-soft" role="status">
-            Applying these changes will recheck the whole batch. Existing answers stay on file.
+            Applying these changes will recheck the whole period. Existing answers stay on file.
           </p>
           <ButtonRow className="mt-3">
             <Button size="sm" kind="primary" disabled={disabled} onClick={() => void withWrite(save)}>
@@ -104,7 +107,7 @@ function Assumptions() {
         </div>
       )}
       <p role="status" className="text-[0.8125rem] text-soft not-empty:mt-3">
-        {stale && !saving ? "The batch changed. Review the current assumptions before editing again." : message}
+        {stale && !saving ? "This period changed. Review the current settings before editing again." : message}
       </p>
     </section>
   );
@@ -115,44 +118,44 @@ function verification(data: BoardData) {
   // A prior run can still be the newest one returned by the board query.
   const current = run?.batchVersion === batch.version ? run : null;
   if (batch.solvedVersion !== batch.version) {
-    return { title: "Checking this batch…", body: "The labels are updating.", tone: "text-action" };
+    return { title: "Checking payments…", body: "The labels are updating.", tone: "text-action" };
   }
   switch (current?.status) {
     case "agreed":
       return {
-        title: "Cross-checked by a second solver",
-        compact: current.checks === undefined ? "Both solvers agree" : `Solvers agree · ${plural(current.checks, "check")}`,
-        body: "CP-SAT checked the matches independently in Daytona. Both solvers agree.",
+        title: "Independent check passed",
+        compact: current.checks === undefined ? "Both checks agree" : `Agreed · ${plural(current.checks, "check")}`,
+        body: "A second check in Daytona reached the same result.",
         detail: current.checks !== undefined && current.ms !== undefined
           ? `${plural(current.checks, "check")} · ${(current.ms / 1000).toFixed(1)} s` : undefined,
         tone: "text-pine",
       };
     case "disagreed":
       return {
-        title: "The two solvers disagree",
+        title: "The two checks disagree",
         body: "Treat the affected labels as unclear. Check the transfers before sending reminders or sharing a report.",
         tone: "text-brick",
       };
     case "running":
       return {
-        title: "Second solver is checking…",
-        compact: "Second solver checking…",
-        body: "CP-SAT is checking the matches in Daytona. You can keep working.",
+        title: "Double-checking payments…",
+        compact: "Checking payments…",
+        body: "An independent check is running. You can keep working.",
         tone: "text-action",
       };
     case "failed":
       return {
-        title: "Second solver did not answer",
+        title: "Independent check unavailable",
         compact: "Second check unavailable",
         body: "Only the built-in check is available for this version.",
         tone: "text-amber",
       };
     default:
       return {
-        title: "Checked by the built-in engine",
+        title: "Payments checked together",
         body: current?.status === "skipped" && current.detail
           ? current.detail
-          : "The built-in engine checks which payments can fit together across the whole batch.",
+          : "We checked the amounts and names against the member list.",
         tone: "text-ink",
       };
   }
