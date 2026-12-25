@@ -2,6 +2,7 @@ import type { FunctionReturnType } from "convex/server";
 import { createContext, useContext } from "react";
 import type { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import type { reportSnapshot } from "../../../shared/collections";
 import { listNames } from "../../lib/format";
 
 export type BoardData = NonNullable<FunctionReturnType<typeof api.batches.board>>;
@@ -11,6 +12,7 @@ export type AnswerKind = "confirm" | "ruleOut" | "notDues";
 
 export type BoardContext = {
   data: BoardData;
+  statement: ReturnType<typeof reportSnapshot>;
   token: string | undefined;
   member: Map<Id<"members">, MemberRow>;
   transfer: Map<Id<"transfers">, TransferRow>;

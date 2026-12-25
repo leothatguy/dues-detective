@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { downloadCsv, money, plural } from "../../lib/format";
+import { downloadCsv, listNames, money, plural } from "../../lib/format";
 import { go } from "../../lib/router";
 import { Button, ButtonRow, OpenSheetButton } from "../ui";
 import { type BoardData, useBoard } from "./context";
@@ -12,7 +12,7 @@ type Snapshot = BoardData["reports"][number];
 const savedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function Report() {
-  const { data, token, busy, withWrite } = useBoard();
+  const { data, statement, token, busy, withWrite } = useBoard();
   const create = useMutation(api.reports.create);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -20,8 +20,7 @@ export function Report() {
   const saved = data.reports.find((report) => report._id === savedId);
   const { version, solvedVersion } = data.batch;
   const ready = solvedVersion === version;
-  const undecided = data.members.filter((m) => m.mark?.label === "depends" || m.mark?.label === "conflict").length;
-  const disputed = data.run?.batchVersion === version && data.run.status === "disagreed";
+  const { disputed, totals: { undecided }, reviewNames } = statement;
 
   const freeze = async () => {
     setSaving(true);
@@ -49,11 +48,15 @@ export function Report() {
           <p className="font-semibold">Batch version {version} · {plural(data.members.length, "member")}</p>
           {!ready ? (
             <p role="status">Waiting for this batch to finish updating.</p>
-          ) : (
-            <>
-              {undecided > 0 && <p className="text-amber">{plural(undecided, "member")} would be listed as undecided.</p>}
-              {disputed && <p className="text-brick">The two solvers disagree. Review the affected payments before sharing.</p>}
-            </>
+          ) : disputed ? (
+            <p role="alert" className="text-brick">The two checks disagree. Review this batch before saving a report.</p>
+          ) : undecided > 0 && (
+            <div className="text-amber">
+              <p>{plural(undecided, "member")} would be listed as undecided.</p>
+              {reviewNames.length > 0 && (
+                <p>Review unmatched transfers for {reviewNames.length > 3 ? plural(reviewNames.length, "member") : listNames(reviewNames)} before requesting payment.</p>
+              )}
+            </div>
           )}
           <p className="mt-1 text-soft">
             {data.canWriteSheet
@@ -65,7 +68,7 @@ export function Report() {
                 : <>CSV only. For future reports, create or link a Google Sheet in <a className="font-medium text-action underline underline-offset-2" href="/groups" onClick={(event) => { event.preventDefault(); go("/groups"); }}>My groups</a>.</>}
           </p>
         </div>
-        <Button kind="primary" disabled={!ready || saving || busy} onClick={() => void withWrite(freeze)}>
+        <Button kind="primary" disabled={!ready || disputed || saving || busy} onClick={() => void withWrite(freeze)}>
           {saving ? "Saving report…" : "Write report"}
         </Button>
       </div>

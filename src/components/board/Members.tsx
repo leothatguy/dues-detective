@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 import { money, plural } from "../../lib/format";
-import { collections } from "../../../shared/collections";
 import { reminderMessage } from "../../lib/reminders";
 import { Button } from "../ui";
 import { MessageDraft } from "./MessageDraft";
@@ -12,22 +11,17 @@ import "./Registers.css";
 const filters = { all: "All", undecided: "Undecided", unpaid: "Not paid", partPaid: "Part paid", paid: "Paid", remind: "Reminders" };
 type Filter = keyof typeof filters;
 
-function status(member: MemberRow): Filter {
-  const label = member.mark?.label;
-  return !label || label === "depends" || label === "conflict" ? "undecided" : label;
-}
-
 export function Members() {
-  const { data } = useBoard();
+  const { data, statement: { balances, allowReminders, labels } } = useBoard();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("file");
 
-  const { balances, allowReminders } = useMemo(() => collections(data), [data]);
   const { rows, counts } = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const matches = data.members.filter((m) => !needle || `${m.name} ${m.code} ${m.household}`.toLowerCase().includes(needle));
     const counts = { all: matches.length, undecided: 0, unpaid: 0, paid: 0, partPaid: 0, remind: 0 };
+    const status = (m: MemberRow) => labels.get(m._id) ?? "undecided";
     const eligible = (m: MemberRow) => allowReminders && (balances.get(m._id) ?? 0) > 0;
     for (const m of matches) {
       counts[status(m)]++;
@@ -37,7 +31,7 @@ export function Members() {
     if (sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
     if (sort === "due") rows.sort((a, b) => b.due - a.due);
     return { rows, counts };
-  }, [data.members, query, filter, sort, allowReminders, balances]);
+  }, [data.members, query, filter, sort, allowReminders, balances, labels]);
 
   return (
     <section className="records" aria-label="Member register">
@@ -64,7 +58,8 @@ export function Members() {
         <ul className="records-lines">
           {rows.map((m) => {
             const balance = balances.get(m._id);
-            const label = m.mark && MEMBER[m.mark.label];
+            const held = labels.get(m._id) === "undecided" && m.mark?.label !== "depends" && m.mark?.label !== "conflict";
+            const label = held ? { text: "Needs review", tone: "amber" } : m.mark && MEMBER[m.mark.label];
             return (
               <li key={m._id} className="records-member">
                 <div>

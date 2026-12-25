@@ -3,6 +3,7 @@ import { ConvexError } from "convex/values";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { reportSnapshot } from "../../shared/collections";
 import { Activity } from "../components/board/Activity";
 import { Board, useBoard, type BoardContext, type BoardData } from "../components/board/context";
 import { Tabs } from "../components/board/Controls";
@@ -91,8 +92,9 @@ export function BoardPage({ batchId, token, onRestart, data }: {
     }
   }, []);
 
+  const statement = useMemo(() => data && reportSnapshot(data), [data]);
   const ctx = useMemo<BoardContext | null>(() => {
-    if (!data) return null;
+    if (!data || !statement) return null;
     const run = (work: () => Promise<number>, undo = false) => withWrite(async () => {
       try {
         const version = await work();
@@ -109,13 +111,13 @@ export function BoardPage({ batchId, token, onRestart, data }: {
       }
     });
     return {
-      data, token, busy: pending, withWrite,
+      data, statement, token, busy: pending, withWrite,
       member: new Map(data.members.map((m) => [m._id, m])),
       transfer: new Map(data.transfers.map((t) => [t._id, t])),
       answer: (transferId, kind, memberIds, note) => run(() => give({ batchId, demoToken: token, transferId, kind, memberIds, note })),
       undo: (answerId) => run(() => undoAnswer({ answerId, demoToken: token }), true),
     };
-  }, [data, token, pending, batchId, give, undoAnswer, withWrite]);
+  }, [data, statement, token, pending, batchId, give, undoAnswer, withWrite]);
 
   if (data === undefined || (data === null && session.loading)) return <Loading text="Opening the batch…" />;
   if (!data) {
@@ -241,9 +243,8 @@ function Review({ previous, disputed, changeView }: {
 }
 
 function Summary() {
-  const { data: { members, transfers } } = useBoard();
+  const { data: { members, transfers }, statement: { totals } } = useBoard();
   const count = (label: string) => transfers.filter((t) => t.mark?.label === label).length;
-  const people = (...labels: string[]) => members.filter((m) => m.mark && labels.includes(m.mark.label)).length;
   const stats = [
     ["Placed", count("placed"), "bg-cobalt"],
     ["Does not matter", count("doesNotMatter"), "bg-rule-strong"],
@@ -270,8 +271,8 @@ function Summary() {
       <div className="perforation my-4" />
       <h3 className="flex items-baseline justify-between gap-2 font-semibold">Members<span className="num text-sm">{members.length}</span></h3>
       <p className="mt-2 text-sm leading-relaxed text-soft">
-        <span>{people("paid")} paid for certain</span> · {people("partPaid") > 0 && <>{people("partPaid")} part paid · </>}
-        <span>{people("depends", "conflict")} undecided</span> · {people("unpaid")} not paid
+        <span>{totals.paid} paid for certain</span> · {totals.partPaid > 0 && <>{totals.partPaid} part paid · </>}
+        <span>{totals.undecided} undecided</span> · {totals.unpaid} not paid
       </p>
     </section>
   );
@@ -290,6 +291,7 @@ function Exceptions({ rows: exceptions, onInspect }: { rows: BoardData["transfer
             <span>{first.reference || "Blank reference"} · {shortDate(first.date)} · <span className="num">{money(first.amount)}</span>
               {rows.length > 1 && ` and ${rows.length - 1} more`}</span>
             <strong>{label === "fitsNoOne" ? "Fits no one" : "Conflict"} →</strong>
+            {rows.length === 1 && first.mark?.why && <span className="basis-full text-sm">{first.mark.why}</span>}
           </button>
         );
       })}

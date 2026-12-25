@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
+import { reportSnapshot } from "../shared/collections";
 import { Activity } from "../src/components/board/Activity";
 import { Board, type BoardData } from "../src/components/board/context";
 import { matchImpact, matchReason } from "../src/components/board/review";
@@ -28,7 +29,7 @@ async function demo() {
 
 function activity(data: BoardData) {
   const value = {
-    data, busy: false,
+    data, statement: reportSnapshot(data), token: undefined, busy: false,
     member: new Map(data.members.map((m) => [m._id, m])),
     transfer: new Map(data.transfers.map((t) => [t._id, t])),
     answer: vi.fn(), undo: vi.fn(), withWrite: vi.fn(),
