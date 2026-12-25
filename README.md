@@ -20,26 +20,26 @@ to no bank and moves no money.
 The demo gives you a private copy of a fictional club with 63 members and
 42 transfers. You can start without signing in.
 
-1. Choose **Compare ledgers** to see how the three members' statuses differ.
+1. Choose **Compare outcomes** to see how the three members' statuses differ.
    **Back to matches** returns to your decision.
-2. Open **Read sample reply**. Choose **Garcia (Mill Road)** and press
-   **Review** for a preview. **Confirm** saves it.
-3. Watch the number of transfers needing a question fall from **4 to 0**.
+2. Open **Read sample reply**. Choose **Garcia (Mill Road)** to see who
+   the payment covers. **Review** shows more detail. **Confirm** saves it.
+3. Watch the number of payments needing an answer fall from **4 to 0**.
    The answer also places LEO, NOVAK and MAYA. Open **Draft reminder** under
    Diego Garcia to see his 70.00 balance. Close it and press **Undo**. Try Elm
    Street to see separate 35.00 drafts for Sofia and Mateo instead.
 4. Check **Report**. Priya's separate 40.00 transfer falls short of her
    70.00 dues. Her status stays undecided and she has no reminder draft.
 
-On a phone, the check status appears beside **Batch details**. Open it for
-the independent solver’s explanation and the assumptions behind each match.
+On a phone, the check status appears beside **Details**. Open it to
+see the independent check and change the **Matching settings**.
 
 To try the live reply instead of the sample, open **Ask the payer**, choose
 **Create reply link**, then **Try as payer**. In the new tab, reply with
 “The three Garcias on Mill Road.” The message appears in the original tab.
 Check the details before confirming. **Why this reminder?** shows the linked
-transfers after a refresh. **Activity** can replay a saved decision, including
-an earlier version. Older answers without saved evidence keep their notes.
+transfers after a refresh. Choose **More options** and **Activity & undo** to
+replay a saved decision, including an earlier version. Older answers without saved evidence keep their notes.
 
 ## When a family pays in stages
 
@@ -50,24 +50,36 @@ among the other six. The treasurer needs the names before sending reminders.
 Confirm Ben, Chidi and Dara and the remaining 105.00 belongs to Emeka, Fola
 and Grace. Try counting Ada twice to see the conflict.
 
-## Work through a dues period
+## Start without a spreadsheet
 
-1. In **My groups**, choose **New batch**. Upload a member CSV or choose
-   **Reuse member list** from an earlier batch in that group. Upload a bank
-   CSV or select **No payments yet**. Each batch has its own copy of the list.
-2. Open the period the dues belong to. Use **Add members** for a new family
-   or a new member of an existing household. Enter the dues each person owes
-   for this period. A later batch can reuse the updated list.
-3. Choose **Add payment** for each transfer, including one that arrives after
-   the period ends. Select the people it covers if you know them, or leave the
-   choice open for review. An identical bank row needs explicit confirmation
-   that it represents a different payment.
-4. Use **Members** to filter by household and see verified balances. The
-   **Reminders** filter lists people with an amount the treasurer can confirm.
-   Select **Draft reminder** to review the amount and edit the message.
-5. The group **Dashboard** shows collections and amounts under review. Search
-   for a name or member code across five batches at a time. Choose **Older**
-   for earlier uploads.
+1. Open [My groups](https://kindhearted-bullfrog-31.convex.site/groups),
+   name your group and choose **Start first period**. Check the suggested
+   month and year or give the collection a different name.
+2. Choose **Type names**. Enter one person per line, the amount each owes
+   and an optional household. **Another family or amount** adds a separate
+   list. You can also **Paste rows** from a spreadsheet or **Upload CSV**.
+3. Leave **No payments yet** selected or choose **Bank CSV** to import
+   transfers. Check the count and total, then choose **Start period**.
+4. For the next collection, choose **Start new period**. **Reuse member list**
+   copies names, households, codes and dues. Payments and answers start fresh.
+
+## Record late payments and new members
+
+- **My groups** shows what each group collected, what is outstanding and
+  what still needs review. **Switch period** changes which period the actions
+  apply to. Check its name before recording a late payment. The selection
+  stays in this browser tab when you return.
+- **Record payment** opens the selected period directly. Choose the people
+  covered by the transfer or leave the names blank for matching. An identical
+  bank row needs explicit confirmation that this is another payment.
+- **Open period** shows questions to resolve or the remaining balances.
+  **Record** next to a name fills in the remaining amount. Change it for an
+  instalment. **Members** lets you filter by household, record a family
+  payment and review draft reminders. **Payments** shows bank entries.
+- **Add members** lets a family join mid-period. Reuse that period’s list
+  to include the new members next time.
+- **Payment history** lets you look up a name or member code across five
+  periods at a time. Choose **Older** for earlier records.
 
 For one member paying in instalments, confirm each payment for that person.
 The app adds the amounts and retains the original bank rows. A family payment
@@ -81,7 +93,7 @@ In **Review** or **Transfers**, choose **Ask the payer** and edit the question.
 **Create reply link** and **Copy with link** let you share a private link
 directly with one payer. Anyone with the link can reply once without signing
 in. The reply page reveals no roster or bank data. The link closes on the
-first reply, after 24 hours, when revoked or when the batch changes, whichever
+first reply, after 24 hours, when revoked or when the period changes, whichever
 comes first. A demo link also ends when the demo expires.
 
 A reply is unverified. Check it and choose the match yourself. **Add reply to
@@ -91,7 +103,7 @@ draft text alone. You decide who receives it and whether to send it.
 
 ### Download CSV files later
 
-Open **Report** in the original batch. **Download current data** works
+Choose **Export** on the group or **Report** in a period. Downloads work
 without Google Sheets or a saved report.
 
 - **Balances CSV** shows each member’s dues, amount paid, remaining balance
@@ -100,7 +112,7 @@ without Google Sheets or a saved report.
 - **Bank rows CSV** contains dates, amounts, senders and references. These
   last two files use the columns needed to upload the data again.
 
-Choose **Write report** to save a numbered snapshot of member statuses and
+Choose **Save report** to save a numbered snapshot of member statuses and
 reasons. Return to **Saved reports** to download that version after a later
 payment, new member or correction. Choose **Load older reports** for earlier
 versions. Use a signed-in group for records you need beyond the demo’s 24 hours.
@@ -151,7 +163,7 @@ with Google, return to the group and choose **I have connected**.
 - **Use an existing sheet** lets you paste a link instead. Check who can
   view the file before you save it.
 
-Each time you choose **Write report**, the app adds a numbered tab to the
+Each time you choose **Save report**, the app adds a numbered tab to the
 same spreadsheet. Use **Google Sheets settings** to open it or change the
 destination for future reports. Demo reports use a separate spreadsheet.
 
@@ -239,6 +251,9 @@ npm test
 - `tests/exportRows.test.ts` and `tests/reportHistory.test.ts` check current
   downloads and access to older snapshots.
 - `tests/memberList.test.ts` checks that copied lists remain independent.
+- `tests/periodSetup.test.ts`, `tests/dashboardPeriods.test.ts` and
+  `tests/periodProgress.test.ts` cover typed and pasted lists, period selection,
+  progress messages and the next action for a treasurer.
 - `tests/collections.test.ts` checks access, history, balances and reminders,
   including shared transfers that must count only once.
 - `tests/sheets.test.ts` uses an in-memory Convex backend and simulated
@@ -260,7 +275,7 @@ npm test
 ## Your members' data
 
 - The demo uses invented names. Each visitor gets a private copy, deleted after 24 hours.
-- An uploaded batch is visible only to the signed-in treasurer who uploaded it, and can be deleted with everything attached to it.
+- Only the signed-in owner can open a private period. **More options** includes **Delete period**. Deletion removes the app’s copy, including payments, member list and reports.
 - The sandbox never receives names, amounts or references.
 - Error reports from the browser tell Sentry not to record the visitor's IP address.
 - Member lists and bank rows are personal data. Remove account numbers before you upload.
@@ -269,7 +284,7 @@ npm test
 
 - One currency per batch, and amounts must match exactly. Bank fees taken out of a transfer are not handled.
 - Automatic group matches use only members of one household. A treasurer can select other combinations manually.
-- It reads CSV files. It does not read PDF statements.
+- You can enter members and payments by hand, paste a member list or import CSV files. PDF statements are unsupported.
 - Each batch supports up to 1,500 members, 2,500 transfers and 2,500 recorded decisions.
 - The hosted app keeps sign-in tokens in memory. Reloading a private page can take you through WorkOS once to restore your session. The homepage and demo open without that trip. Your groups stay hidden until Convex confirms access.
 

@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-25T12:05:51Z
+- **Last updated:** 2026-12-25T12:39:18Z
 
 ## Partner evidence
 
@@ -322,7 +322,7 @@ rows were still present. Diego owed 70.00 and Priya remained the only member
 under review. The test club reached Google sign-in without completing consent,
 so creation of a new spreadsheet in a treasurer's Drive remains unverified.
 
-### 2026-12-25 - 53eaf7f
+### 2026-12-25 - 25d346c
 
 A treasurer can start a period before receiving money, add a household,
 and enter payments as they arrive. Confirmed instalments for one member
@@ -350,3 +350,27 @@ people it owed 105.00. The earlier saved CSV still showed six unpaid
 members. Verified that payments of 25.00 and 40.00 cleared a separate
 member's 65.00 dues. Used fictional data and CSV reports. No external
 messages were sent and this check did not write to Google Sheets.
+
+The next usability pass removed the file requirement. Type names with a
+common amount, paste spreadsheet rows, upload CSVs or reuse an earlier
+member list. Period names are checked when typing and in the Convex
+transaction so two open tabs cannot start the same period twice. Older
+periods retain their names. The group now opens with balances and actions
+for the selected period. Review shows who still owes when there are no
+matching questions. A treasurer can start from a name and edit the remaining
+balance for an instalment.
+
+Ran all 147 tests including OR-Tools, plus lint, type checks and build.
+Exercised the hosted flows on development and production with a fictional
+club and the retained WorkOS test user. Entered seven names without a file,
+checked a pasted list, switched back to the typed entries and recorded the
+first payment from the list of balances. Used the group shortcut for the
+next three members. Compared the current and saved CSVs, added an eighth
+member, checked both instalments, switched to an earlier period and checked
+that the selector remembered it. Previewed reuse with eight members.
+
+Also exercised the public demo through comparison, private reply, saved
+explanation after reload, downloads, Activity and undo. Checked layouts at
+320, 390, 768 and 1250 pixels. Verified both hosts served the refreshed
+49-second clip, including playback and seeking. These are automated
+rehearsals with fictional records. No independent treasurer study yet.
