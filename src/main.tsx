@@ -15,8 +15,8 @@ if (dsn) {
     integrations: [Sentry.browserTracingIntegration()],
     tracesSampleRate: 0.2,
     environment: import.meta.env.MODE,
-    // Tell Sentry not to work out and keep the visitor's IP address.
-    dataCollection: { userInfo: false },
+    // Omit visitor IPs and callback query strings from browser telemetry.
+    dataCollection: { userInfo: false, urlQueryParams: false },
   });
 }
 
