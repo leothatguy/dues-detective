@@ -1,4 +1,4 @@
-import { normalise } from "../convex/matching";
+import { normalise, referenceReader, type Member as Listed } from "../convex/matching";
 
 type BankRow = { date: string; amount: number; sender: string; reference: string };
 export const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
@@ -8,6 +8,58 @@ const key = (value: string) => tidy(value).toUpperCase();
 export function sameBankRow(a: BankRow, b: BankRow) {
   return a.date === b.date && a.amount === b.amount &&
     key(a.reference) === key(b.reference) && key(a.sender) === key(b.sender);
+}
+
+/** A bank row in the form the period stores it. */
+export function bankRow(row: BankRow): BankRow {
+  return {
+    date: tidy(row.date).slice(0, 10), amount: Math.round(row.amount),
+    sender: tidy(row.sender).slice(0, 80), reference: tidy(row.reference).slice(0, 140),
+  };
+}
+
+type Held = BankRow & {
+  _id: string; manual?: boolean;
+  mark: { evidence: string; options: { memberIds: string[] }[] } | null;
+};
+
+/**
+ * Sort the rows of a later bank file against what the period already holds.
+ * A statement downloaded again repeats its earlier rows, so each stored row
+ * cancels one identical row of the file and only the rest is new. A new row
+ * with the date and amount of a payment recorded by hand is held back unless
+ * its reference names somebody else: the treasurer decides if it is the same
+ * money. Every list holds indexes into `file`.
+ */
+export function bankImport<T extends Held>(members: Listed[], held: T[], file: BankRow[]) {
+  const same = (r: BankRow) => JSON.stringify([r.date, r.amount, key(r.reference), key(r.sender)]);
+  const stored = new Map<string, string[]>();
+  for (const r of held) stored.set(same(r), [...stored.get(same(r)) ?? [], r._id]);
+  const byHand = new Map<string, T[]>();
+  for (const r of held) {
+    if (!r.manual && (r.reference || r.sender)) continue;
+    const day = r.date + "|" + r.amount;
+    byHand.set(day, [...byHand.get(day) ?? [], r]);
+  }
+  const named = byHand.size ? referenceReader(members) : null;
+  const taken = new Set<string>();
+  const fresh: number[] = [], repeated: number[] = [], recorded: { row: number; transferId: T["_id"] }[] = [];
+  file.forEach((row, i) => {
+    const copy = stored.get(same(row))?.pop();
+    if (copy) {
+      taken.add(copy);
+      return void repeated.push(i);
+    }
+    const names = new Set(named?.(row.reference));
+    const twin = byHand.get(row.date + "|" + row.amount)?.find((r) => {
+      const credited = r.mark?.evidence === "answer" ? r.mark.options[0]?.memberIds ?? [] : [];
+      return !taken.has(r._id) && (!names.size || !credited.length || credited.some((id) => names.has(id)));
+    });
+    if (!twin) return void fresh.push(i);
+    taken.add(twin._id);
+    recorded.push({ row: i, transferId: twin._id });
+  });
+  return { fresh, repeated, recorded };
 }
 
 /** Manual fields are decimal amounts. Reject extra digits, signs and text
