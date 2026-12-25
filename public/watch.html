@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Two families, one bank transfer. Watch Dues Detective settle four linked transfers with one answer." />
+    <title>Who still owes dues? | Dues Detective demo</title>
+    <link rel="icon" href="/favicon.svg" />
+    <style>
+      @font-face { font-family: Geist; src: url("/fonts/geist-latin-wght-normal.woff2") format("woff2"); font-display: swap; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #0c1228; font: 1rem/1.5 Geist, system-ui, sans-serif; color: #f2f4fc; }
+      main { max-width: 85rem; padding: 0 clamp(1rem, 4vw, 3rem) 2.5rem; margin: auto; }
+      header, .meta, a { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
+      header, .meta { justify-content: space-between; padding-block: 1.25rem; }
+      header a { font-weight: 650; letter-spacing: -.035em; text-decoration: none; font-size: 1.25rem; }
+      header a:last-child { padding: .65rem 1rem; font-size: .9375rem; font-weight: 550; letter-spacing: -.01em; background: #284af5; border-radius: .6rem; }
+      a { color: inherit; min-height: 44px; text-underline-offset: .25rem; }
+      :focus-visible { outline: 3px solid #9eb6ff; outline-offset: 4px; }
+      video { display: block; width: 100%; aspect-ratio: 16/9; max-height: 75svh; background: #0c1228; border: 1px solid #3a4667; border-radius: .875rem; }
+      h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.2; letter-spacing: -.04em; }
+      p { max-width: 44rem; margin: .5rem 0; }
+      .meta a, summary, p { color: #c5d2ff; }
+      details { padding-top: 1rem; border-top: 1px dashed #3a4667; }
+      summary { cursor: pointer; min-height: 44px; }
+      @media (width < 26rem) { header a { font-size: 1rem; } header a:last-child { font-size: .875rem; padding: .5rem; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="/"><img src="/favicon.svg" width="32" height="32" alt="" />Dues Detective</a>
+        <a href="/demo">Try the demo <span aria-hidden="true">→</span></a>
+      </header>
+      <video aria-label="Dues Detective walkthrough with on-screen text" controls autoplay muted playsinline></video>
+      <div class="meta">
+        <div><h1>Who still owes dues?</h1><p>49 seconds · On-screen captions · Fictional club</p></div>
+        <a href="/walkthrough.mp4" download>Download MP4</a>
+      </div>
+      <details>
+        <summary>Read the walkthrough</summary>
+        <p>The treasurer sees a transfer for 105.00 marked GARCIA. Two households owe that amount. Either way, the linked payments leave 70.00 outstanding. Diego owes it in one ledger. Sofia and Mateo owe 35.00 each in the other.</p>
+        <p>Convex checks the batch. An independent solver in Daytona checks the competing matches without receiving member names.</p>
+        <p>In the sample reply, the payer names Maya, Sofia and Mateo on Mill Road. Review the choice, then confirm. The app places GARCIA, LEO, NOVAK and MAYA together. Diego still owes 70.00.</p>
+        <p>Priya’s separate 40.00 payment needs review, so her reminder stays on hold. The treasurer can edit Diego’s draft and decide whether to share it.</p>
+      </details>
+    </main>
+    <script>
+      // This host serves the whole clip. A local blob also supports seeking on mobile.
+      const video = document.querySelector("video");
+      fetch("/walkthrough.mp4")
+        .then(response => {
+          if (!response.ok) throw new Error("Video unavailable");
+          return response.blob();
+        })
+        .then(clip => { video.src = URL.createObjectURL(clip); })
+        .catch(() => { video.src = "/walkthrough.mp4"; });
+    </script>
+  </body>
+</html>
