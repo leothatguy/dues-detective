@@ -35,11 +35,11 @@ function SignIn() {
       <h1>{session.enabled ? "Sign in to your workspace" : "Sign-in is unavailable"}</h1>
       <p className="group-intro">
         {session.enabled ? "Match bank transfers to members and pick up where you left off."
-          : "You can still try a batch with a fictional club’s member list and bank transfers."}
+          : "You can still try the demo with a fictional club and its payments."}
       </p>
       <div className="group-actions">
         {session.enabled && <Button kind="primary" onClick={session.signIn}>Sign in <Arrow /></Button>}
-        <Button kind={session.enabled ? "quiet" : "primary"} onClick={() => go("/demo")}>Try the demo batch</Button>
+        <Button kind={session.enabled ? "quiet" : "primary"} onClick={() => go("/demo")}>Try the demo</Button>
       </div>
       {session.enabled && <PrivateNote />}
     </GroupSpread>
@@ -119,7 +119,7 @@ function CreateGroup({ onCreated, onCancel }: { onCreated: (id: Org["_id"]) => v
   const content = (
     <GroupSpread name={name.trim()}>
       <h1 id="create-group-title">{onCancel ? "Create a new group" : "Create your first group"}</h1>
-      <p className="group-intro">Name your club or association. You’ll add your files next.</p>
+      <p className="group-intro">Name your club or association. Next, add your members and what they owe.</p>
       <form onSubmit={add} aria-busy={creating} className="group-actions">
         <label className="grid gap-2 font-medium">
           Group name
@@ -181,76 +181,44 @@ function Plus() {
 
 function Group({ org, created, onlyGroup }: { org: Org; created: boolean; onlyGroup: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const [dashboard, setDashboard] = useState(false);
   const hasBatches = org.batches.length > 0;
   const starting = onlyGroup && !hasBatches;
   useEffect(() => {
     if (created) heading.current?.focus();
   }, [created]);
 
-  const newBatch = <Button kind="primary" onClick={() => go(`/new/${org._id}`)}><Plus /> New batch</Button>;
+  const startPeriod = <Button kind="primary" onClick={() => go(`/new/${org._id}`)}><Plus /> Start first period</Button>;
   return (
     <section className={`surface group-record${starting ? " group-start" : ""}`} aria-labelledby={`group-${org._id}`}>
       <header className="group-record-head">
         <img src={folder} width="840" height="740" alt="" />
         <div className="min-w-0">
-          {hasBatches ? <p className="kicker">{plural(org.batches.length, "batch", "batches")}</p>
+          {hasBatches ? <p className="kicker">{plural(org.batches.length, "dues period")}</p>
             : created && <p className="kicker" role="status">Group created</p>}
           <h2 id={`group-${org._id}`} tabIndex={-1} ref={heading}>{org.name}</h2>
         </div>
         {!hasBatches && !starting && (
-          <p className="group-hint">Start with your member list. Record payments now or later.</p>
+          <p className="group-hint">Add members and set their dues. You can record payments later.</p>
         )}
-        {!starting && (
-          <div className="group-head-actions">
-            {hasBatches && (
-              <Button aria-expanded={dashboard} onClick={() => setDashboard(!dashboard)}>
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M2 14V9m6 5V2m6 12V6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                </svg>
-                Dashboard
-              </Button>
-            )}
-            {newBatch}
-          </div>
-        )}
+        {!starting && !hasBatches && <div className="group-head-actions">{startPeriod}</div>}
       </header>
       {starting && (
         <div className="first-batch">
           <div>
-            <h3>Start your first batch</h3>
-            <p>Upload a member list and add payments as they arrive.</p>
+            <h3>Who owes dues?</h3>
+            <p>Start with a month, term or season. You can record payments as they arrive.</p>
           </div>
-          {newBatch}
+          {startPeriod}
           <dl>
-            <div><dt>Member list</dt><dd>Names and amounts due</dd></div>
-            <div><dt>Bank export (optional)</dt><dd>Transfer dates and amounts received</dd></div>
+            <div><dt>Add your members</dt><dd>Type names, paste from a spreadsheet or upload a CSV.</dd></div>
+            <div><dt>Set the dues</dt><dd>Use one amount for everyone or enter different amounts.</dd></div>
           </dl>
         </div>
       )}
       {hasBatches && (
         <>
           <div className="perforation" aria-hidden="true" />
-          {dashboard ? <GroupDashboard orgId={org._id} batches={org.batches} /> : (
-            <ul className="divide-y divide-rule">
-              {org.batches.map((batch) => (
-                <li key={batch._id}>
-                  <a href={`/b/${batch._id}`} onClick={(e) => {
-                    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-                    e.preventDefault();
-                    go(e.currentTarget.pathname);
-                  }} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-4 hover:text-action">
-                    <div className="min-w-0 flex-[1_1_10rem]">
-                      <p className="font-medium">{batch.period || batch.name}</p>
-                      {batch.period && batch.name !== org.name && <p className="text-sm text-soft">{batch.name}</p>}
-                    </div>
-                    {batch.question ? <Chip tone="amber">Questions open</Chip> : <Chip tone="slate">Nothing to ask</Chip>}
-                    <span className="ml-auto text-action"><Arrow /></span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
+          <GroupDashboard orgId={org._id} batches={org.batches} />
         </>
       )}
       <SheetSettings org={org} />
