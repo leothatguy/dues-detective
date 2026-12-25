@@ -8,6 +8,11 @@ export function isWorkspace(path: string) {
   return path === "/groups" || /^\/new\/[a-z0-9]+$/.test(path) || !!periodRoute(path);
 }
 
+/** Where a sign-in may come back to: a private route, or the invitation it was started from. */
+export function isReturn(path: string) {
+  return isWorkspace(path) || path === "/join";
+}
+
 export function isAuthReturn(search: string) {
   const params = new URLSearchParams(search);
   return params.has("code") || params.has("error");

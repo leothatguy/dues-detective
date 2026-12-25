@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { periodPath, periodRoute } from "../src/lib/periodRoute";
-import { canResume, isAuthReturn, isWorkspace, rememberSignIn, restoreOnce } from "../src/lib/restore";
+import { canResume, isAuthReturn, isReturn, isWorkspace, rememberSignIn, restoreOnce } from "../src/lib/restore";
 
 function storage() {
   const values = new Map<string, string>();
@@ -73,6 +73,17 @@ describe("restoring a workspace", () => {
     expect(isAuthReturn("")).toBe(false);
     for (const path of ["https://example.com", "//example.com", "/groups/other", "/b/", "/new/", "/b/a01/", "/b/a01/remove", "/b/a01/../members", "/b/a01/payment/extra", "/b/a01/report?next=foo", "/b/a01/constructor"]) {
       expect(isWorkspace(path)).toBe(false);
+      expect(isReturn(path)).toBe(false);
     }
+  });
+
+  it("returns to an open invitation after sign-in without restoring it automatically", async () => {
+    expect(isReturn("/join")).toBe(true);
+    expect(isReturn("/b/a01/bank")).toBe(true);
+    for (const path of ["/join/", "/join/x", "/join?next=/groups", "/joined"]) expect(isReturn(path)).toBe(false);
+    rememberSignIn(true);
+    const redirect = vi.fn(async () => {});
+    expect(await restoreOnce("/join", redirect)).toBe(false);
+    expect(redirect).not.toHaveBeenCalled();
   });
 });

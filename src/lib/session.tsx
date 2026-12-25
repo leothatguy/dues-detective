@@ -2,7 +2,7 @@ import { ConvexProviderWithAuthKit } from "@convex-dev/workos";
 import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
 import { ConvexProvider, type ConvexReactClient, useConvexAuth } from "convex/react";
 import { type ReactNode, useEffect, useState } from "react";
-import { canResume, isAuthReturn, isWorkspace, rememberSignIn, restoreOnce } from "./restore";
+import { canResume, isAuthReturn, isReturn, isWorkspace, rememberSignIn, restoreOnce } from "./restore";
 import { usePath } from "./router";
 import { SessionContext, type Session } from "./useSession";
 
@@ -11,7 +11,7 @@ const clientId = import.meta.env.VITE_WORKOS_CLIENT_ID as string | undefined;
 /** After sign-in, go back to the page the person was on. Only paths on this site are accepted. */
 function onRedirectCallback({ state }: { state?: unknown }) {
   const back = (state as { back?: unknown } | null | undefined)?.back;
-  if (typeof back !== "string" || !isWorkspace(back)) return;
+  if (typeof back !== "string" || !isReturn(back)) return;
   window.history.replaceState({}, "", back);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
@@ -67,7 +67,7 @@ function WithSession({ children }: { children: ReactNode }) {
     signedIn,
     name: signedIn ? name : "",
     email: signedIn ? user.email : "",
-    signIn: () => void auth.signIn(isWorkspace(path) ? { state: { back: path } } : undefined),
+    signIn: () => void auth.signIn(isReturn(path) ? { state: { back: path } } : undefined),
     signOut: () => {
       rememberSignIn(false);
       setResume(false);

@@ -15,6 +15,7 @@ const BoardPage = lazy(() => import("./pages/Board").then((page) => ({ default: 
 const DemoPage = lazy(() => import("./pages/Board").then((page) => ({ default: page.DemoPage })));
 const Challenge = lazy(() => import("./pages/Challenge").then((page) => ({ default: page.Challenge })));
 const Groups = lazy(() => import("./pages/Groups").then((page) => ({ default: page.Groups })));
+const Join = lazy(() => import("./pages/Join"));
 const Upload = lazy(() => import("./pages/Upload").then((page) => ({ default: page.Upload })));
 const Reply = lazy(() => import("./pages/Reply"));
 
@@ -33,7 +34,8 @@ export default function App() {
   const org = /^\/new\/([a-z0-9]+)$/.exec(path)?.[1];
 
   const title = path === "/demo" ? "Demo" : batch ? "Dues period" : org ? "New dues period"
-    : path === "/challenge" ? "Matching challenge" : path === "/groups" ? "My groups" : "Who paid for whom?";
+    : path === "/challenge" ? "Matching challenge" : path === "/groups" ? "My groups"
+    : path === "/join" ? "Invitation" : "Who paid for whom?";
   useEffect(() => { document.title = `Dues Detective | ${title}`; }, [title]);
 
   if (batch) return <ReviewBatch key={batch.id} target={batch} batchId={batch.id as Id<"batches">} />;
@@ -41,6 +43,7 @@ export default function App() {
   if (path === "/demo") return <Workspace><DemoPage /></Workspace>;
   if (path === "/challenge") return <Workspace><Challenge /></Workspace>;
   if (path === "/groups") return <Workspace fallback={<GroupsPending />}><Groups orgs={groups} /></Workspace>;
+  if (path === "/join") return <Workspace><Join /></Workspace>;
   return <Home />;
 }
 
