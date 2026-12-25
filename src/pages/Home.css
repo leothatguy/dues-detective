@@ -45,6 +45,19 @@
 .home-choices strong { display: block; font-size: 1.1rem; font-weight: 600; letter-spacing: -.03em; }
 .home-choices strong + span { color: var(--color-soft); font-size: .9rem; }
 .home-choices .num { color: var(--color-action); font-weight: 500; font-size: .9375rem; }
+.home-challenge {
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--color-rule-strong);
+  color: var(--color-soft);
+  font-size: .9375rem;
+}
+.home-challenge > span { display: block; }
+@media (width >= 56rem) {
+  .home-example { row-gap: 1.5rem; }
+  .home-example > div:first-child { align-self: end; }
+  .home-challenge { align-self: start; grid-column: 1; }
+  .home-example .sample-paper { grid-area: 1 / 2 / 3 / 3; }
+}
 .sample-paper {
   --inset: clamp(1.5rem, 3vw, 3rem);
   background: white;

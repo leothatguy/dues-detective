@@ -199,7 +199,7 @@ function Group({ org, created, onlyGroup }: { org: Org; created: boolean; onlyGr
           <h2 id={`group-${org._id}`} tabIndex={-1} ref={heading}>{org.name}</h2>
         </div>
         {!hasBatches && !starting && (
-          <p className="group-hint">Start with your member list and bank export in CSV format.</p>
+          <p className="group-hint">Start with your member list. Record payments now or later.</p>
         )}
         {!starting && (
           <div className="group-head-actions">
@@ -219,12 +219,12 @@ function Group({ org, created, onlyGroup }: { org: Org; created: boolean; onlyGr
         <div className="first-batch">
           <div>
             <h3>Start your first batch</h3>
-            <p>Add two CSV files for the same dues period.</p>
+            <p>Upload a member list and add payments as they arrive.</p>
           </div>
           {newBatch}
           <dl>
             <div><dt>Member list</dt><dd>Names and amounts due</dd></div>
-            <div><dt>Bank export</dt><dd>Transfer dates and amounts received</dd></div>
+            <div><dt>Bank export (optional)</dt><dd>Transfer dates and amounts received</dd></div>
           </dl>
         </div>
       )}

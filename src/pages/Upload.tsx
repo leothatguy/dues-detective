@@ -114,6 +114,7 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
   const [sourceBatchId, setSourceBatchId] = useState<Id<"batches">>();
   const previous = useQuery(api.batches.memberList, sourceBatchId ? { orgId, batchId: sourceBatchId } : "skip");
   const [period, setPeriod] = useState("");
+  const [empty, setEmpty] = useState(false);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const memberRows = useMemo(() => {
@@ -134,8 +135,8 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
   const memberCount = sourceBatchId ? previous?.count ?? 0 : memberRows.valid.length;
   const ready = (sourceBatchId ? !!sourceBatch : !members.reading && !members.error && !members.missing.length)
     && memberCount > 0 && memberCount <= 1500
-    && !transfers.reading && !transfers.error && !transfers.missing.length
-    && transferRows.valid.length > 0 && transferRows.valid.length <= 2500;
+    && (empty || (!transfers.reading && !transfers.error && !transfers.missing.length
+      && transferRows.valid.length > 0 && transferRows.valid.length <= 2500));
 
   const chooseSource = (id?: Id<"batches">) => {
     setSourceBatchId(id);
@@ -148,7 +149,7 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
     setError("");
     try {
       const source = sourceBatchId ? { sourceBatchId } : { members: memberRows.valid };
-      const batchId = await create({ orgId, name, period: period.trim() || "This period", ...source, transfers: transferRows.valid });
+      const batchId = await create({ orgId, name, period: period.trim() || "This period", ...source, startEmpty: empty, transfers: empty ? [] : transferRows.valid });
       if (location.pathname === `/new/${orgId}`) go(`/b/${batchId}`);
     } catch {
       setError("Could not create the batch. Your files and column choices are still here. Check your connection and try again.");
@@ -165,8 +166,8 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
           <Button onClick={samples}>Download sample files</Button>
         </div>
         <p className="mt-3 text-soft">
-          {batches.length ? "Upload a member list or reuse one from this group. Add a bank export for the new period." : "Choose two CSV files for the same period."}
-          {" "}Remove bank account numbers first.
+          {batches.length ? "Upload a member list or reuse one from this group." : "Start with a CSV of your members and their dues."}
+          {" "}Add a bank export now or record payments as they arrive. Remove account numbers first.
         </p>
       </header>
       <div className="grid items-start gap-5 md:grid-cols-2">
@@ -225,14 +226,24 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
           )}
         </FileCard>
         <FileCard title="Bank export" bank busy={transfers.reading} hint="One row per transfer with its date, amount received and any reference.">
-          <Drop title="Bank export" file={transfers} disabled={working} skipped={transferRows.skipped} limit={2500}>
+          <ButtonRow className="mb-4">
+            <Button size="sm" kind={empty ? "quiet" : "primary"} aria-pressed={!empty} disabled={working} onClick={() => setEmpty(false)}>Bank CSV</Button>
+            <Button size="sm" kind={empty ? "primary" : "quiet"} aria-pressed={empty} disabled={working || transfers.reading} onClick={() => setEmpty(true)}>No payments yet</Button>
+          </ButtonRow>
+          {empty ? (
+            <div className="rounded-xl bg-mist p-4 text-sm leading-relaxed">
+              <strong>Start with the member list.</strong>
+              <p className="mt-1 text-soft">Everyone starts with their full dues outstanding. Choose Add payment in the batch when money comes in.</p>
+              {transfers.table && <p className="mt-2 text-amber">The selected bank file will be left out.</p>}
+            </div>
+          ) : <Drop title="Bank export" file={transfers} disabled={working} skipped={transferRows.skipped} limit={2500}>
             {transferRows.valid.slice(0, 10).map((t, i) => (
               <li key={i}>
                 <span>{t.reference || "(blank reference)"}<span className="block text-sm text-soft">{[t.date || "No date", t.sender].filter(Boolean).join(" · ")}</span></span>
                 <span className="num">{money(t.amount)}</span>
               </li>
             ))}
-          </Drop>
+          </Drop>}
         </FileCard>
       </div>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-rule pt-5">
@@ -248,7 +259,7 @@ function BatchForm({ orgId, name }: { orgId: Id<"orgs">; name: string }) {
       </div>
       <p className="mt-3 text-sm text-soft" role="status">
         {working ? "Matching the transfers…" : ready
-          ? `Check the previews before saving ${plural(memberCount, "member")} and ${plural(transferRows.valid.length, "transfer")}.`
+          ? `Check the previews before saving ${plural(memberCount, "member")} and ${plural(empty ? 0 : transferRows.valid.length, "transfer")}.`
           : "Files stay in your browser until you create the batch."}
       </p>
       {error && <p role="alert" className="mt-3 text-sm text-brick">{error}</p>}

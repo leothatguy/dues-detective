@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Opening } from "../components/Opening";
-import { Mark } from "../components/ui";
+import { Button, Mark } from "../components/ui";
 import { go } from "../lib/router";
 import { useWorkspaceLink } from "../lib/useWorkspaceLink";
 import "./Home.css";
@@ -66,12 +66,18 @@ function Example() {
           <button className="mt-2 min-h-11 font-medium text-action hover:underline" onClick={() => go("/demo")}>Open the demo batch <span aria-hidden="true">→</span></button>
         </div>
       </div>
+      <div className="home-challenge">
+        <span>What if seven family members pay in stages?</span>
+        <Button kind="link" onClick={() => go("/challenge")}>
+          Try the matching challenge <span aria-hidden="true">→</span>
+        </Button>
+      </div>
     </section>
   );
 }
 
 const steps = [
-  ["Start with two files", "Upload a CSV of members and what they owe, then the bank export for the same period. Check the columns and preview the rows before saving."],
+  ["Start with the member list", "Upload a CSV of members and their dues or reuse a previous list. Add a bank export or enter new payments as they arrive."],
   ["Check the whole batch", "Dues Detective checks the amounts and references together. A payment can cover several people in one household. The sender’s name is only a hint."],
   ["Ask the question that helps most", "When two matches change who owes dues, compare the people affected. Get the answer from the payer or your records, then confirm it. You can undo it in Activity."],
   ["Keep a record", "Save a numbered report with each member’s status and the reason. Download a CSV or send it to a connected Google Sheet. Later answers won’t change that copy."],
@@ -133,7 +139,7 @@ function FileIllustration({ step }: { step: number }) {
 
 const questions = [
   ["What do the transfer labels mean?", <>A <strong>placed</strong> transfer covers the same members in every valid match. <strong>Does not matter</strong> means the transfer can move without changing who is paid. <strong>Needs a question</strong> means someone’s status depends on the answer. <strong>Fits no one</strong> means the amount has no match under the current rules.</>],
-  ["What if someone paid part of their dues?", "Under Your assumptions in the batch, turn off “Amounts are paid in full”. You can also tell Dues Detective if your account receives money for things other than dues."],
+  ["What if someone paid part of their dues?", "For instalments, confirm each payment for the same individual. To find possible part payments in a bank export, turn off “Amounts are paid in full” under Your assumptions. You can also tell Dues Detective if your account receives money for things other than dues."],
   ["Who can see the files I upload?", "Your batches are private to your signed-in account. Remove account numbers before uploading. You can delete a batch from its workspace. If you export a report to Google Sheets, that sheet’s sharing settings apply."],
   ["Does it contact members or move money?", "No. Dues Detective reads the files you provide. It doesn’t connect to your bank, collect payments or send reminders."],
   ["Can I try it without signing in?", "Yes. The demo uses a fictional sports club with 63 members and 42 transfers. Your browser gets a private copy, scheduled for deletion after 24 hours."],
