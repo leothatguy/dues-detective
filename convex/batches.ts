@@ -9,6 +9,9 @@
  */
 import { ConvexError, v } from "convex/values";
 import { demoClub, demoMembers, demoTransfers } from "../shared/demoBatch";
+import { reportSnapshot } from "../shared/collections";
+import { explainDecision } from "../shared/explanation";
+import { newMembers, sameBankRow, tidy, validAmount, validDate } from "../shared/periodChanges";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { openBatch, readLedger, requireBatch, requireOrg } from "./orgs";
@@ -118,7 +121,7 @@ export const createFromUpload = mutation({
   args: {
     orgId: v.id("orgs"), name: v.string(), period: v.string(),
     members: v.optional(v.array(v.object({ code: v.string(), name: v.string(), household: v.string(), due: v.number() }))),
-    sourceBatchId: v.optional(v.id("batches")),
+    sourceBatchId: v.optional(v.id("batches")), startEmpty: v.optional(v.boolean()),
     transfers: v.array(v.object({ date: v.string(), amount: v.number(), sender: v.string(), reference: v.string() })),
   },
   handler: async (ctx, args) => {
@@ -130,7 +133,8 @@ export const createFromUpload = mutation({
     const prior = args.sourceBatchId ? await previousList(ctx, org._id, args.sourceBatchId) : null;
     const rows = args.members ?? prior?.members;
     if (!rows) throw new ConvexError("This member list is unavailable. Choose another batch or upload a CSV.");
-    if (!rows.length || !args.transfers.length) throw new ConvexError("The member list and bank export each need at least one row.");
+    if (args.startEmpty && args.transfers.length) throw new ConvexError("Choose either a bank export or an empty payment list.");
+    if (!rows.length || (!args.transfers.length && !args.startEmpty)) throw new ConvexError("The member list and bank export each need at least one row.");
     if (rows.length > 1500 || args.transfers.length > 2500) throw new ConvexError("That is more than one batch can hold: 1,500 members and 2,500 transfers.");
     const members = prior?.members ?? rows.map((m, i) => ({
       code: clean(m.code, 24) || "M" + String(i + 1).padStart(3, "0"), name: clean(m.name, 80),
@@ -139,8 +143,92 @@ export const createFromUpload = mutation({
     const transfers = args.transfers.map((t) => ({
       date: clean(t.date, 10), amount: Math.round(t.amount), sender: clean(t.sender, 80), reference: clean(t.reference, 140),
     })).filter((t) => t.amount > 0);
-    if (!members.length || !transfers.length) throw new ConvexError("No usable rows: check the amount columns.");
+    if (!members.length || (!transfers.length && !args.startEmpty)) throw new ConvexError("No usable rows: check the amount columns.");
     return createBatch(ctx, { orgId: org._id }, { name: clean(args.name, 80) || org.name, period: clean(args.period, 40), source: prior?.source ?? "csv" }, members, transfers);
+  },
+});
+
+const edit = { batchId: v.id("batches"), version: v.number() };
+
+// Only the owner may extend a real period. A second submit or a stale tab
+// cannot append the same information against a newer version of the ledger.
+async function editable(ctx: MutationCtx, args: { batchId: Id<"batches">; version: number }) {
+  const found = await requireBatch(ctx, args.batchId, undefined);
+  const { batch } = found;
+  if (!batch.orgId || batch.demoSessionId) throw new ConvexError("Open a group you manage to update its dues.");
+  if (batch.version !== args.version || batch.solvedVersion !== batch.version) {
+    throw new ConvexError("This batch changed. Close this form and check the latest entries first.");
+  }
+  await limits.limit(ctx, "answer", { key: batch._id, throws: true });
+  return found;
+}
+
+export const addMembers = mutation({
+  args: { ...edit, household: v.string(), members: v.array(v.object({ name: v.string(), code: v.string(), due: v.number() })) },
+  handler: async (ctx, args) => {
+    const { batch } = await editable(ctx, args);
+    const roster = await ctx.db.get("rosters", batch.rosterId);
+    const current = await ctx.db.query("members").withIndex("by_roster", (q) => q.eq("rosterId", batch.rosterId)).take(1501);
+    if (!roster || roster.orgId !== batch.orgId || roster.memberCount !== current.length) throw new ConvexError("This member list is unavailable.");
+    const result = newMembers(current, args.household, args.members);
+    if (!result.members) throw new ConvexError(result.error);
+    for (const m of result.members) await ctx.db.insert("members", { rosterId: batch.rosterId, ...m });
+    await ctx.db.patch("rosters", batch.rosterId, { memberCount: current.length + result.members.length });
+    const version = batch.version + 1;
+    await ctx.db.patch("batches", batch._id, { version });
+    await resolve(ctx, { ...batch, version }, version);
+    return result.members.length;
+  },
+});
+
+export const addPayment = mutation({
+  args: {
+    ...edit, date: v.string(), amount: v.number(), sender: v.string(), reference: v.string(),
+    memberIds: v.array(v.id("members")), distinctPayment: v.optional(v.boolean()),
+    confirmPrior: v.optional(v.id("transfers")),
+  },
+  handler: async (ctx, args) => {
+    const { batch, actor } = await editable(ctx, args);
+    const { memberIds, amount, date } = args;
+    const row = { date, amount, reference: tidy(args.reference), sender: tidy(args.sender) };
+    if (!validDate(date) || !validAmount(amount) || row.reference.length > 140 || row.sender.length > 80) {
+      throw new ConvexError("Check the date, amount, sender and reference.");
+    }
+    const ledger = await readLedger(ctx, batch);
+    if (ledger.transfers.length >= MAX_ROWS) throw new ConvexError("This batch already has 2,500 transfers.");
+    if (!args.distinctPayment && ledger.transfers.some((t) => sameBankRow(t, row))) {
+      throw new ConvexError("An identical transfer already exists. Check the bank statement first.");
+    }
+    const ids = new Set(memberIds);
+    const selected = ledger.members.filter((m) => ids.has(m._id));
+    if (selected.length !== memberIds.length) throw new ConvexError("Select distinct members of this batch.");
+    const { balances } = reportSnapshot(ledger);
+    const one = selected.length === 1 ? selected[0] : undefined;
+    const owing = selected.reduce((sum, m) => sum + (balances.get(m._id) ?? m.due), 0);
+    if (selected.some((m) => balances.get(m._id) === 0)) throw new ConvexError("A selected member is already paid. Review the earlier payment.");
+    if (selected.length && (amount > owing || (!one && (amount !== owing || selected.some((m) => m.mark?.label === "partPaid"))))) {
+      throw new ConvexError("A family payment must match the selected full dues. Record individual instalments separately.");
+    }
+    const prior = one?.mark?.label === "partPaid" && ledger.transfers.find((t) => t._id === one.mark?.paidBy);
+    if (one?.mark?.label === "partPaid" && (!prior || !balances.has(one._id))) {
+      throw new ConvexError("Clarify how the previous payment was split before adding to it.");
+    }
+    const required = prior && prior.mark?.evidence !== "answer" ? prior._id : undefined;
+    if (args.confirmPrior !== required) throw new ConvexError("Check and confirm the earlier part payment before continuing.");
+    const version = batch.version + 1;
+    const transferId = await ctx.db.insert("transfers", { ...row, batchId: batch._id, row: ledger.transfers.length });
+    const confirm = (id: Id<"transfers">) => ctx.db.insert("answers", {
+      batchId: batch._id, transferId: id, kind: "confirm", memberIds, by: actor.id, byName: actor.name, atVersion: version,
+    });
+    if (required) await confirm(required);
+    const answer = memberIds.length ? await confirm(transferId) : undefined;
+    await ctx.db.patch("batches", batch._id, { version });
+    const result = await resolve(ctx, { ...batch, version }, version);
+    if (answer && batch.complete && result.solution.stats.complete) {
+      const explanation = explainDecision(result, transferId, version);
+      if (explanation) await ctx.db.patch("answers", answer, { explanation });
+    }
+    return transferId;
   },
 });
 
@@ -166,7 +254,7 @@ export const remove = mutation({
 
 /** Delete a batch and every row that belongs to it: member list, transfers, labels, answers, reports. */
 async function erase(ctx: MutationCtx, batch: Doc<"batches">): Promise<void> {
-  for (const table of ["transfers", "transferLabels", "memberLabels", "answers", "solverRuns", "reports"] as const) {
+  for (const table of ["transfers", "transferLabels", "memberLabels", "answers", "solverRuns", "reports", "payerRequests"] as const) {
     for (const row of await ctx.db.query(table).withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS)) await ctx.db.delete(table, row._id);
   }
   for (const m of await ctx.db.query("members").withIndex("by_roster", (q) => q.eq("rosterId", batch.rosterId)).take(MAX_ROWS)) await ctx.db.delete("members", m._id);
