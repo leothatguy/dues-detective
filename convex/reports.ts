@@ -6,12 +6,12 @@
  * The same rows are offered as a CSV download and written to a new tab of a
  * Google Sheet through Composio (./sheets.ts).
  */
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { reportSnapshot } from "../shared/collections";
 import { internal } from "./_generated/api";
 import { env, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { openBatch, readLedger, requireBatch } from "./orgs";
-import { MAX_ROWS } from "./schema";
 import { limits } from "./solve";
 
 export const create = mutation({
@@ -19,15 +19,17 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const { batch, actor } = await requireBatch(ctx, args.batchId, args.demoToken);
     if (batch.solvedVersion !== batch.version) throw new ConvexError("The batch is still being checked. Try again in a moment.");
-    const [ledger, earlier, org] = await Promise.all([
+    const [ledger, latest, org] = await Promise.all([
       readLedger(ctx, batch),
-      ctx.db.query("reports").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).take(MAX_ROWS),
+      ctx.db.query("reports").withIndex("by_batch", (q) => q.eq("batchId", batch._id)).order("desc").first(),
       batch.orgId ? ctx.db.get("orgs", batch.orgId) : null,
     ]);
     const { disputed, totals, rows } = reportSnapshot(ledger);
     if (disputed) throw new ConvexError("The two checks disagree. Review this batch before saving a report.");
     const code = Math.random().toString(36).slice(2, 6).toUpperCase();
-    const number = `DD-${String(earlier.length + 1).padStart(2, "0")}-${code}`;
+    // Read one report for the sequence, even when years of copies exist.
+    const sequence = latest ? Number(latest.number.split("-")[1]) + 1 : 1;
+    const number = `DD-${String(sequence).padStart(2, "0")}-${code}`;
     const target = batch.demoSessionId ? !!env.DEMO_SHEET_ID : !!org?.sheetId && !!org.sheetConnected;
     const allowed = target && !!env.COMPOSIO_API_KEY && (await limits.limit(ctx, "sheetReport")).ok;
     const reportId = await ctx.db.insert("reports", {
@@ -36,6 +38,21 @@ export const create = mutation({
     });
     if (allowed) await ctx.scheduler.runAfter(0, internal.sheets.writeReport, { reportId });
     return reportId;
+  },
+});
+
+/** List metadata only. The download checks access again before reading rows. */
+export const history = query({
+  args: {
+    batchId: v.id("batches"), demoToken: v.optional(v.string()), paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    if (!(await openBatch(ctx, args.batchId, args.demoToken))) {
+      return { page: [], isDone: true, continueCursor: "" };
+    }
+    const result = await ctx.db.query("reports").withIndex("by_batch", (q) => q.eq("batchId", args.batchId))
+      .order("desc").paginate({ ...args.paginationOpts, maximumRowsRead: 16, maximumBytesRead: 10 * 1024 * 1024 });
+    return { ...result, page: result.page.map(({ rows, ...report }) => ({ ...report, rowCount: rows.length })) };
   },
 });
 

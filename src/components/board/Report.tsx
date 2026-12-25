@@ -1,8 +1,9 @@
-import { useConvex, useMutation } from "convex/react";
+import { useConvex, useMutation, usePaginatedQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { balanceRows, bankRows, memberRows, savedRows } from "../../lib/exportRows";
 import { downloadCsv, listNames, money, plural } from "../../lib/format";
 import { go } from "../../lib/router";
 import { Button, ButtonRow, OpenSheetButton } from "../ui";
@@ -77,15 +78,64 @@ export function Report() {
         {saved && <>Report <span className="num">{saved.number}</span> saved. Your CSV is ready.</>}
       </p>
 
-      <h3 className="mt-7 mb-3 font-semibold tracking-tight">{data.reports.length === 10 ? "10 most recent reports" : "Saved reports"}</h3>
-      {data.reports.length ? (
-        <ul className="space-y-4">
-          {data.reports.map((report) => <SavedReport key={report._id} report={report} />)}
-        </ul>
-      ) : (
+      <section className="mt-6" aria-labelledby="current-files">
+        <h3 id="current-files" className="font-semibold tracking-tight">Download current data</h3>
+        <p className="mt-1 max-w-prose text-sm text-soft">
+          Download just this batch without saving a report or writing to Sheets. Unclear paid amounts and balances stay blank.
+          The member list and bank rows can be uploaded again.
+        </p>
+        <ButtonRow className="mt-3">
+          <Button size="sm" disabled={!ready || disputed || busy}
+            onClick={() => downloadCsv(`dues-balances-v${version}.csv`, balanceRows(data))}>
+            Balances CSV
+          </Button>
+          <Button size="sm" disabled={busy}
+            onClick={() => downloadCsv(`dues-members-v${version}.csv`, memberRows(data.members))}>
+            Member list CSV
+          </Button>
+          <Button size="sm" disabled={busy}
+            onClick={() => downloadCsv(`dues-bank-v${version}.csv`, bankRows(data.transfers))}>
+            Bank rows CSV
+          </Button>
+        </ButtonRow>
+      </section>
+
+      <h3 className="mt-7 mb-3 font-semibold tracking-tight">Saved reports</h3>
+      {!data.reports.length ? (
         <p className="text-sm text-soft">No reports yet. Each saved copy will have its own CSV download.</p>
+      ) : data.reports.length < 10 ? (
+        <ReportList reports={data.reports} />
+      ) : (
+        <ReportHistory />
       )}
     </section>
+  );
+}
+
+function ReportList({ reports }: { reports: Snapshot[] }) {
+  return (
+    <ul className="space-y-4">
+      {reports.map((report) => <SavedReport key={report._id} report={report} />)}
+    </ul>
+  );
+}
+
+/** The board already has the latest ten. Subscribe to history only once
+ * the batch could have older copies, and keep the first page visible. */
+function ReportHistory() {
+  const { data, token } = useBoard();
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.reports.history, { batchId: data.batch._id, demoToken: token }, { initialNumItems: 10 },
+  );
+  return (
+    <>
+      <ReportList reports={status === "LoadingFirstPage" ? data.reports : results} />
+      {status !== "Exhausted" && (
+        <Button className="mt-4" disabled={status !== "CanLoadMore"} onClick={() => loadMore(10)}>
+          {status === "CanLoadMore" ? "Load older reports" : "Checking for older reports…"}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -105,10 +155,7 @@ function SavedReport({ report }: { report: Snapshot }) {
         setError("This report is no longer available. Reopen the batch to check your access.");
         return;
       }
-      downloadCsv(`dues-report-${snapshot.number}.csv`, [
-        ["Code", "Member", "Household", "Due", "Status", "Reason"],
-        ...snapshot.rows.map((r) => [r.code, r.name, r.household, money(r.due), r.status, r.reason]),
-      ]);
+      downloadCsv(`dues-report-${snapshot.number}.csv`, savedRows(snapshot.rows));
     } catch {
       setError("Could not download this CSV. Check your connection and try again.");
     } finally {

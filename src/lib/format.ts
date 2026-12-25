@@ -17,15 +17,19 @@ export function ago(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-/** Turn rows into a CSV file and hand it to the browser as a download. */
-export function downloadCsv(name: string, rows: (string | number)[][]): void {
+export function csvText(rows: (string | number)[][]): string {
   const cell = (v: string | number) => {
     const s = String(v);
     // Stop spreadsheet apps from running a cell that starts like a formula.
-    const safe = /^[=+\-@\t\r]/.test(s) && typeof v === "string" ? "'" + s : s;
-    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    const safe = typeof v === "string" && /^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/.test(s) ? "'" + s : s;
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const blob = new Blob([rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  return rows.map((row) => row.map(cell).join(",")).join("\r\n");
+}
+
+/** Turn rows into a CSV file and hand it to the browser as a download. */
+export function downloadCsv(name: string, rows: (string | number)[][]): void {
+  const blob = new Blob([csvText(rows)], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   a.click();
