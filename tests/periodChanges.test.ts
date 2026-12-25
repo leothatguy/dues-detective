@@ -83,11 +83,11 @@ describe("updating a live dues period", () => {
     expect(reportSnapshot(await read()).totals).toMatchObject({ paid: 4, unpaid: 3, collected: 14000 });
   });
 
-  it("counts confirmed instalments once, then restores the partial balance after undo", async () => {
+  it.each(["OK2", "", "TRANSFER"])("holds the reminder after undoing a final instalment with reference %s", async (ref) => {
     const { read, pay, owner } = await club();
     const id = (await read()).members[1]._id;
     for (const version of [1, 2, 3]) {
-      await pay(version, { ...first, sender: "Ben", date: "2026-11-0" + (version + 1), reference: "OK2", amount: version === 3 ? 1500 : 1000 }, [id]);
+      await pay(version, { ...first, sender: "Ben", date: "2026-11-0" + (version + 1), reference: version === 3 ? ref : "OK2", amount: version === 3 ? 1500 : 1000 }, [id]);
       const data = await read();
       const snapshot = reportSnapshot(data);
       expect(snapshot.balances.get(id)).toBe([2500, 1500, 0][version - 1]);
@@ -100,7 +100,12 @@ describe("updating a live dues period", () => {
     expect(data.members[1].mark?.label).toBe("partPaid");
     expect(data.members[1].mark?.confirmedTotal).toBe(2000);
     // The undone transfer is still bank evidence and holds the reminder.
-    expect(reportSnapshot(data).balances.has(id)).toBe(false);
+    const report = reportSnapshot(data);
+    expect(report.balances.has(id)).toBe(false);
+    expect(report.reviewIds.has(id)).toBe(true);
+    expect(report.totals.collected).toBe(5500);
+    await owner.mutation(api.answers.give, { batchId: data.batch._id, transferId: data.transfers[3]._id, kind: "notDues", memberIds: [] });
+    expect(reportSnapshot(await read()).balances.get(id)).toBe(1500);
   });
 
   it("requires confirmation of a previous automatic part payment before combining it", async () => {

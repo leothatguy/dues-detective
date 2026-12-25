@@ -1,4 +1,4 @@
-import { unmatchedMembers } from "../convex/matching";
+import { unmatchedEvidence } from "../convex/matching";
 
 type Member = {
   _id: string; name: string; code: string; household: string; due: number;
@@ -24,9 +24,9 @@ export function collections({ batch, run, members, transfers }: Ledger) {
   const balances = new Map<string, number>();
   const payments = new Map(transfers.map((t) => [t._id, t]));
   const partial = new Map<string, Member[]>();
-  const unmatched = unmatchedMembers(
+  const { ids: unmatched, unidentifiedAmounts } = unmatchedEvidence(
     members.map((m) => ({ ...m, id: m._id })),
-    transfers.filter((t) => t.mark?.label === "fitsNoOne").map((t) => t.reference),
+    transfers.filter((t) => t.mark?.label === "fitsNoOne"),
   );
   for (const m of members) {
     totals.due += m.due;
@@ -64,8 +64,10 @@ export function collections({ batch, run, members, transfers }: Ledger) {
         received >= group.reduce((sum, m) => sum + m.due, 0)) continue;
     totals.collected += received;
     totals.unresolved -= received;
-    if (group.length === 1 && !unmatched.has(group[0]._id)) {
+    if (group.length === 1) {
       const balance = group[0].due - received;
+      if (unidentifiedAmounts.has(balance)) unmatched.add(group[0]._id);
+      if (unmatched.has(group[0]._id)) continue;
       balances.set(group[0]._id, balance);
       totals.unresolved -= balance;
       totals.outstanding += balance;
@@ -73,7 +75,7 @@ export function collections({ batch, run, members, transfers }: Ledger) {
       totals.owing++;
     }
   }
-  return { totals, balances, allowReminders: ready && batch.complete, disputed };
+  return { totals, balances, unmatched, allowReminders: ready && batch.complete, disputed };
 }
 
 const reportStatus = { paid: "Paid", partPaid: "Part paid", unpaid: "Not paid", undecided: "Undecided" };
@@ -81,20 +83,22 @@ const reportStatus = { paid: "Paid", partPaid: "Part paid", unpaid: "Not paid", 
 /** The preview and the frozen copy use the same evidence as the dashboard.
  * A confirmed part payment is still a fact even when its split is unclear. */
 export function reportSnapshot(ledger: Ledger) {
-  const { totals: { collected }, balances, allowReminders, disputed } = collections(ledger);
+  const { totals: { collected }, balances, unmatched, allowReminders, disputed } = collections(ledger);
   const labels = new Map<string, keyof typeof reportStatus>();
   const totals = { paid: 0, partPaid: 0, unpaid: 0, undecided: 0, collected };
   const reviewNames: string[] = [];
+  const reviewIds = new Set<string>();
   const rows = ledger.members.map(({ _id, code, name, household, due, mark }) => {
     let label: keyof typeof reportStatus = "undecided";
     if (!disputed && mark?.checked && mark.label === "partPaid") label = "partPaid";
     else if (balances.has(_id)) label = mark?.label === "paid" ? "paid" : "unpaid";
     labels.set(_id, label);
     totals[label]++;
-    const held = !disputed && ledger.batch.version === ledger.batch.solvedVersion && label === "undecided" && mark?.checked && mark.label === "unpaid";
-    if (held) reviewNames.push(name);
+    const held = !disputed && ledger.batch.version === ledger.batch.solvedVersion && unmatched.has(_id) &&
+      mark?.checked && (mark.label === "unpaid" || mark.label === "partPaid");
+    if (held) { reviewNames.push(name); reviewIds.add(_id); }
     const reason = held ? "Needs review. An unmatched transfer may belong to this member." : mark?.why ?? "";
     return { code, name, household, due, status: reportStatus[label], reason };
   });
-  return { totals, rows, reviewNames, disputed, labels, balances, allowReminders };
+  return { totals, rows, reviewNames, reviewIds, disputed, labels, balances, allowReminders };
 }

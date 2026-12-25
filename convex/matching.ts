@@ -260,16 +260,20 @@ function readReference(reference: string, names: Names) {
   return { evidence, named, anchor, token };
 }
 
-/** An unmatched transfer may still name a member. Hold their reminder
- * until the treasurer checks the amount or excludes the transfer. */
-export function unmatchedMembers(members: Member[], references: string[]): Set<string> {
+/** A stray bank row can name someone or exactly cover an outstanding
+ * instalment. Either is a reason to check before asking for payment. */
+export function unmatchedEvidence(members: Member[], rows: Pick<Transfer, "amount" | "reference">[]) {
   const ids = new Set<string>();
-  if (!references.length) return ids;
-  const names = new Names(members);
-  for (const reference of references) {
-    for (const index of readReference(reference, names).anchor) ids.add(members[index].id);
+  const unidentifiedAmounts = new Set<number>();
+  if (rows.length) {
+    const names = new Names(members);
+    for (const row of rows) {
+      const { anchor } = readReference(row.reference, names);
+      if (!anchor.length) unidentifiedAmounts.add(row.amount);
+      for (const i of anchor) ids.add(members[i].id);
+    }
   }
-  return ids;
+  return { ids, unidentifiedAmounts };
 }
 
 function candidatesFor(t: Transfer, members: Member[], names: Names, a: Assumptions, ans: AnswerIndex): Candidates {

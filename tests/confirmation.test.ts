@@ -218,14 +218,22 @@ describe("previewing a dues match", () => {
   });
 
   it("uses the sum of confirmed instalments for the saved balance and reminder", async () => {
-    const { read, confirm } = await club(["Ari Bell"], [["BELL", 200], ["BELL", 400], ["CASH", 400]]);
+    const { read, confirm, owner, batchId } = await club(["Ari Bell"], [["BELL", 200], ["BELL", 400]]);
     await confirm(0, 0);
     await confirm(1, 0);
     const partial = await read();
     const result = renderBoard(partial, createElement(LatestAnswer));
     expect(result).toContain("Draft reminder for Ari Bell");
     expect(result).toContain("4.00 due");
-    await confirm(2, 0);
+    const transferId = await owner.mutation(api.batches.addPayment, {
+      batchId, version: partial.batch.version, amount: 400, reference: "CASH", date: "2026-11-06", sender: "", memberIds: [],
+    });
+    const pending = await read();
+    expect(reportSnapshot(pending).balances.size).toBe(0);
+    expect(renderBoard(pending, createElement(LatestAnswer))).not.toContain("Draft reminder");
+    await owner.mutation(api.answers.give, {
+      batchId, transferId, kind: "confirm", memberIds: [partial.members[0]._id],
+    });
     const full = await read();
     expect(renderBoard(full, createElement(LatestAnswer))).not.toContain("Draft reminder");
     expect(activity(full)).toContain("4.00 due");

@@ -51,9 +51,9 @@ export function Report() {
             <p role="status">Waiting for this batch to finish updating.</p>
           ) : disputed ? (
             <p role="alert" className="text-brick">The two checks disagree. Review this batch before saving a report.</p>
-          ) : undecided > 0 && (
+          ) : (undecided > 0 || reviewNames.length > 0) && (
             <div className="text-amber">
-              <p>{plural(undecided, "member")} would be listed as undecided.</p>
+              {undecided > 0 && <p>{plural(undecided, "member")} would be listed as undecided.</p>}
               {reviewNames.length > 0 && (
                 <p>Review unmatched transfers for {reviewNames.length > 3 ? plural(reviewNames.length, "member") : listNames(reviewNames)} before requesting payment.</p>
               )}

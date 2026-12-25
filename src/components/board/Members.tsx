@@ -11,7 +11,7 @@ const filters = { all: "All", undecided: "Undecided", unpaid: "Not paid", partPa
 type Filter = keyof typeof filters;
 
 export function Members() {
-  const { data, statement: { balances, allowReminders, labels } } = useBoard();
+  const { data, statement: { balances, allowReminders, labels, reviewIds } } = useBoard();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("file");
@@ -103,6 +103,7 @@ export function Members() {
                 <div className="records-reason">
                   <span className="records-status" data-tone={label?.tone}>{label?.text ?? "Awaiting check"}</span>
                   {m.mark && <p className="mt-0.5 text-soft">{m.mark.why}</p>}
+                  {reviewIds.has(m._id) && <p className="mt-1 text-amber">Check unmatched transfers before requesting payment.</p>}
                 </div>
                 {allowReminders && balance !== undefined && balance > 0 && (
                   <Reminder key={`${data.batch.version}-${balance}`} member={m} balance={balance} />
