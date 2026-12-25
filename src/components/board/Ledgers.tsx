@@ -33,32 +33,32 @@ export function Ledgers() {
         </h3>
         <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-soft">
           {sameBalance
-            ? `Among these ${moved.length} members, ${money(balance("ledgerA"))} is still due in both ledgers. Who owes it changes.`
+            ? `Among these ${moved.length} members, ${money(balance("ledgerA"))} is still due in both options. Who owes it changes.`
             : moved.length
-            ? `These two ledgers differ on ${plural(moved.length, "member")}. Compare who would still owe dues after counting the other transfers.`
+            ? `These two options differ on ${plural(moved.length, "member")}. Compare who would still owe dues after counting the other transfers.`
             : first
-              ? "The transfers below go to different members, but each member’s payment status stays the same in these two ledgers."
+              ? "The transfers below go to different members, but each member’s payment status stays the same in these two options."
               : unresolved || incomplete
                 ? "Some payments are still uncertain. Review the open questions before following up."
-                : "There are no alternative allocations to show for the matched transfers."}
+                : "The matched payments have just one outcome."}
         </p>
       </header>
       {(incomplete || unmatched > 0 || conflicts > 0) && (
         <div className="space-y-1 border-l-2 border-amber pl-3 text-sm text-soft">
           {incomplete && <p>The check is incomplete. There may be other ways to match these payments.</p>}
           {unmatched > 0 && <p>{plural(unmatched, "transfer")} {unmatched === 1 ? "fits" : "fit"} no one and {unmatched === 1 ? "is" : "are"} outside this comparison.</p>}
-          {conflicts > 0 && <p>Review {plural(conflicts, "conflicting transfer")} in Transfers.</p>}
+          {conflicts > 0 && <p>Review {plural(conflicts, "conflicting transfer")} in Payments.</p>}
         </div>
       )}
       {first && <LedgerLine transfer={first} featured />}
       {moved.length > 0 && (
         <table className="records-table">
-          <caption className="sr-only">Members whose payment status differs between the two ledgers</caption>
+          <caption className="sr-only">Members whose payment status differs between the two options</caption>
           <thead>
             <tr>
               <th scope="col">Member</th>
-              <th scope="col">Ledger A</th>
-              <th scope="col">Ledger B</th>
+              <th scope="col">Option A</th>
+              <th scope="col">Option B</th>
             </tr>
           </thead>
           <tbody>
@@ -70,7 +70,7 @@ export function Ledgers() {
                 </th>
                 {[m.mark!.ledgerA, m.mark!.ledgerB].map((status, index) => (
                   <td key={index}>
-                    <span className="compact-ledger-label" aria-hidden="true">Ledger {index ? "B" : "A"}</span>
+                    <span className="compact-ledger-label" aria-hidden="true">Option {index ? "B" : "A"}</span>
                     <span className="records-status" data-tone={status === "paid" ? "pine" : status === "partPaid" ? "amber" : "brick"}>
                       {STATUS[status]}
                     </span>
@@ -120,7 +120,7 @@ function LedgerLine({ transfer, featured = false }: { transfer: TransferRow; fea
           const household = people?.[0]?.household;
           return (
             <div key={side}>
-              <p className="text-xs font-medium text-soft">Ledger {side ? "B" : "A"}</p>
+              <p className="text-xs font-medium text-soft">Option {side ? "B" : "A"}</p>
               <p className="mt-1 font-medium">{option ? who(ctx, option.memberIds, option.part) : "Unknown"}</p>
               {featured && household && people?.every((m) => m?.household === household) && (
                 <p className="mt-1 text-sm text-soft">{household}</p>

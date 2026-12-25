@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { reportSnapshot } from "../shared/collections";
+import { MatchSummary } from "../src/components/board/MatchReview";
+import { MatchChooser } from "../src/components/board/MatchChooser";
 import { Ledgers } from "../src/components/board/Ledgers";
 import { Question, LatestAnswer } from "../src/components/board/Question";
 import { Activity } from "../src/components/board/Activity";
@@ -83,8 +85,41 @@ describe("previewing a dues match", () => {
     expect(render({ ...data, batch: { ...data.batch, complete: false } })).not.toContain("Read sample reply");
     const run = { batchVersion: data.batch.version, status: "disagreed" } as BoardData["run"];
     expect(render({ ...data, run })).not.toContain("Read sample reply");
-    expect(renderBoard(data, createElement(Ledgers))).toContain("70.00 is still due in both ledgers");
-    expect(renderBoard({ ...data, run }, createElement(Ledgers))).not.toContain("due in both ledgers");
+    expect(renderBoard(data, createElement(Ledgers))).toContain("70.00 is still due in both options");
+    expect(renderBoard({ ...data, run }, createElement(Ledgers))).not.toContain("due in both options");
+  });
+
+  it("keeps review optional and explains the source of suggested dues before a decision", async () => {
+    const { data, question } = await demo();
+    const html = renderBoard(data, createElement(Question, { options: question.options }));
+    for (const text of ["Suggested matches", "Dues from your member list", "Confirm", "Review", "Ask the payer", "Compare outcomes"]) {
+      expect(html).toContain(text);
+    }
+    expect(html).not.toContain("If you confirm");
+  });
+
+  it("keeps the payer question and manual choice close when many combinations fit", async () => {
+    const names = ["Alex", "Brooke", "Cole", "Dee", "Emil", "Fay", "Gray"].map((first) => first + " Pike");
+    const { read } = await club(names, [["ALEX PIKE", 1000], ["PIKE", 3000]]);
+    const data = await read();
+    const question = data.batch.question!;
+    expect(question.options).toHaveLength(20);
+    const html = renderBoard(data, createElement(Question, { options: question.options }));
+    expect(html.match(/class="match-card"/g)).toHaveLength(2);
+    expect(html).toContain("See 20 possible matches");
+    expect(html).toContain("Someone else");
+    expect(html).toContain("Ask the payer");
+  });
+
+  it("puts the summary before Confirm for a preselected match with details collapsed", async () => {
+    const { read } = await club(["Ari Bell"], [["BELL", 1000]]);
+    const data = await read();
+    const transfer = data.transfers[0];
+    const html = renderBoard(data, createElement(MatchChooser, { transfer, options: transfer.mark!.options, onConfirm: vi.fn() }));
+    expect(html).toContain("If you confirm");
+    expect(html).toContain("Apply this 10.00 payment to Ari Bell.");
+    expect(html.indexOf("Apply this 10.00")).toBeLessThan(html.indexOf("Confirm match for Ari Bell"));
+    expect(html).not.toContain("What would change?");
   });
 
   it.each([2, 3])("shows exactly the changes saved for the household of %i", async (size) => {
@@ -93,6 +128,12 @@ describe("previewing a dues match", () => {
     expect(matchReason(transfer.mark?.evidence, question.options, question.exact, transfer.amount)).toContain("105.00");
     const preview = matchImpact(data, transfer, choice);
     expect(preview?.changes).toHaveLength(3);
+    const summary = renderBoard(data, createElement(MatchSummary, { transfer, choice }));
+    const pending = { ...data, batch: { ...data.batch, complete: false } };
+    expect(renderBoard(pending, createElement(MatchSummary, { transfer, choice }))).not.toContain("would have no matching payment");
+    expect(summary).toContain("Apply this 105.00 payment to");
+    expect(summary).toContain(size === 3 ? "Diego Garcia would have no matching payment." : "Sofia Garcia and Mateo Garcia would have no matching payment.");
+    expect(summary).toContain("No messages will be sent.");
     expect((await read()).answers).toHaveLength(0);
 
     await t.mutation(api.answers.give, { ...args, kind: "confirm", transferId: transfer._id, memberIds: choice.memberIds });
@@ -104,7 +145,7 @@ describe("previewing a dues match", () => {
     expect(receipt).toContain(size === 3 ? "Maya Novak" : "Leo Novak");
     const fresh = await read();
     expect(renderBoard(fresh, createElement(LatestAnswer))).toEqual(receipt);
-    expect(receipt).toContain("Transfers needing a question");
+    expect(receipt).toContain("Payments needing an answer");
     expect(receipt).toContain(size === 3 ? "Why this reminder?" : "Why these reminders?");
     expect(receipt).toContain(size === 3
       ? "no transfer covered dues for Diego Garcia"
@@ -194,7 +235,7 @@ describe("previewing a dues match", () => {
     const later = await read();
     expect(later.answers.find((a) => a._id === decision._id)?.explanation).toEqual(decision.explanation);
     const current = renderBoard(later, createElement(LatestAnswer));
-    expect(current).toContain("Paid, certain");
+    expect(current).toContain("Paid");
     expect(current).not.toContain("Draft reminder");
     expect(current).not.toContain("10.00 due");
     const past = activity(later);
@@ -280,6 +321,7 @@ describe("previewing a dues match", () => {
     const choice = question.options[0];
     data.batch.ledgers = 3;
     expect(matchImpact(data, transfer, choice)).toEqual({ settles: choice.settles });
+    expect(renderBoard(data, createElement(MatchSummary, { transfer, choice }))).not.toContain("would have no matching payment");
     question.exact = false;
     expect(matchImpact(data, transfer, choice)).toBeUndefined();
   });

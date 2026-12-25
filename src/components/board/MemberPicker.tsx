@@ -3,7 +3,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { money, plural } from "../../lib/format";
 import { Button, ButtonRow } from "../ui";
 import { ConfirmationNote } from "./ConfirmationNote";
-import { MatchOutcome } from "./MatchReview";
+import { MatchSummary } from "./MatchReview";
 import { useBoard, type TransferRow } from "./context";
 import "./Registers.css";
 
@@ -28,9 +28,9 @@ export function MemberPicker({ onPick, onCancel, transfer }: { onPick: (ids: Id<
   return (
     <fieldset disabled={busy} className="records-picker mt-4 min-w-0 rounded-xl border border-rule-strong bg-sheet p-3 text-sm text-ink [overflow-wrap:anywhere] sm:p-4">
       <legend className="px-1 font-semibold">Choose from the member list</legend>
-      <p className="mb-2 text-soft">The bank export shows {money(amount)} received. Check the payer’s receipt before assigning it.</p>
+      <p className="mb-2 text-soft">Select everyone the payer named for this {money(amount)} payment.</p>
       <input autoFocus ref={search} type="search" value={text} onChange={(e) => setText(e.target.value)}
-        aria-label="Search members by name, code or household" placeholder="Search members" className="records-field w-full" />
+        aria-label="Search members by name, code or household" placeholder="Name, code or household" className="records-field w-full" />
       <ul className="my-2 max-h-52 overflow-auto overscroll-contain" aria-label="Matching members">
         {found.map((m) => {
           const selected = chosen.includes(m._id);
@@ -69,13 +69,10 @@ export function MemberPicker({ onPick, onCancel, transfer }: { onPick: (ids: Id<
             The transfer is {money(Math.abs(amount - total))} {amount > total ? "more" : "less"} than the selected dues. {amount > total ? "Check who else it covers." : "Check the difference before confirming."}
           </p>
         )}
-        {!!chosen.length && total >= amount && (
-          <div className="mt-3">
-            <p className="kicker mb-1">If you confirm</p>
-            <MatchOutcome transfer={transfer} choice={{ memberIds: chosen, part: total > amount }} />
-          </div>
-        )}
       </div>
+      {!!chosen.length && total >= amount && (
+        <MatchSummary transfer={transfer} choice={{ memberIds: chosen, part: total > amount }} />
+      )}
       {!!chosen.length && <ConfirmationNote value={note} onChange={setNote} />}
       <ButtonRow className="mt-2">
         <Button kind="primary" size="sm" disabled={!chosen.length || total < amount || busy} onClick={() => onPick(chosen, note)}>{busy ? "Saving…" : "Confirm match"}</Button>

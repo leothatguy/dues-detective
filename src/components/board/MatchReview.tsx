@@ -1,4 +1,4 @@
-import { money, plural } from "../../lib/format";
+import { listNames, money, plural } from "../../lib/format";
 import { STATUS } from "../../lib/labels";
 import { useBoard, who, type TransferRow } from "./context";
 import { matchImpact, type Match } from "./review";
@@ -30,34 +30,62 @@ export function DuesBreakdown({ choice, amount }: { choice: Match; amount: numbe
   );
 }
 
-export function MatchOutcome({ transfer, choice }: { transfer: TransferRow; choice: Match }) {
+type Selection = { transfer: TransferRow; choice: Match };
+
+/** The amount and the people being credited are always visible before saving.
+ * Only name a consequence when it follows from every matching for this choice. */
+export function MatchSummary({ transfer, choice }: Selection) {
   const ctx = useBoard();
-  const impact = matchImpact(ctx.data, transfer, choice);
-  const amount = money(transfer.amount);
+  const impact = ctx.statement.allowReminders ? matchImpact(ctx.data, transfer, choice) : undefined;
+  const unpaid = impact?.changes?.filter((change) => change.status === "unpaid").map((change) => change.name);
+  let effect = "We’ll recheck the other payments and update balances.";
+  if (choice.part && choice.memberIds.length > 1) effect = "This payment falls short. Individual balances will need review.";
+  else if (unpaid?.length && unpaid.length <= 3) effect = `${listNames(unpaid)} would have no matching payment.`;
+  else if (impact) effect = `This would settle the payment status of ${plural(impact.settles, "member")}.`;
   return (
-    <>
+    <div className="mb-3 rounded-lg bg-tint px-3 py-2.5 text-sm [overflow-wrap:anywhere]" role="status">
+      <p className="kicker mb-1 text-action">If you confirm</p>
       <p className="font-semibold">
         {choice.memberIds.length
-          ? `Count ${amount} as ${choice.part ? "a part payment" : "dues"} for ${who(ctx, choice.memberIds)}.`
-          : `Exclude ${amount} from dues. No member will get credit for this transfer.`}
+          ? `Apply this ${money(transfer.amount)} payment to ${who(ctx, choice.memberIds)}.`
+          : `Exclude ${money(transfer.amount)} from dues. No member will get credit for this payment.`}
       </p>
-      {impact?.changes ? (
-        <>
-          <p className="mt-2 text-soft">After checking the other transfers, only these payment statuses would change.</p>
-          <ul className="mt-1 divide-y divide-cobalt/15">
-            {impact.changes.map(({ id, name, status }) => (
-              <li key={id} className="flex flex-wrap justify-between gap-x-2 py-1.5">
-                <span>{name}</span>
-                <strong className={status === "paid" ? "text-pine" : status === "partPaid" ? "text-amber" : "text-brick"}>{STATUS[status]}</strong>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p className="mt-1 text-soft">{impact
-          ? `This would settle the payment status of ${plural(impact.settles, "member")}.`
-          : "We’ll recheck the other transfers and update who still owes dues."}</p>
-      )}
+      {choice.memberIds.length > 0 && <p className="mt-1 text-soft">{effect} No messages will be sent.</p>}
+    </div>
+  );
+}
+
+export function MatchOutcome({ transfer, choice }: Selection) {
+  const ctx = useBoard();
+  const impact = ctx.statement.allowReminders ? matchImpact(ctx.data, transfer, choice) : undefined;
+  if (!impact?.changes) {
+    const members = choice.memberIds.map((id) => ctx.member.get(id));
+    return (
+      <>
+        {members.every((m) => m !== undefined) && (
+          <dl className="mb-2">
+            <div className="flex flex-wrap justify-between gap-x-2"><dt>Payment received</dt><dd className="num">{money(transfer.amount)}</dd></div>
+            <div className="flex flex-wrap justify-between gap-x-2"><dt>Dues on the member list</dt><dd className="num">{money(members.reduce((sum, m) => sum + m.due, 0))}</dd></div>
+          </dl>
+        )}
+        <p className="text-soft">
+          {choice.part ? "This payment is below the full dues. Check any earlier payments before following up."
+            : "Check the selected names against the receipt or the payer’s reply. See updated balances in Members after you confirm."}
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="mt-2 text-soft">Only these members would change status after we check the other payments.</p>
+      <ul className="mt-1 divide-y divide-cobalt/15">
+        {impact.changes.map(({ id, name, status }) => (
+          <li key={id} className="flex flex-wrap justify-between gap-x-2 py-1.5">
+            <span>{name}</span>
+            <strong className={status === "paid" ? "text-pine" : status === "partPaid" ? "text-amber" : "text-brick"}>{STATUS[status]}</strong>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

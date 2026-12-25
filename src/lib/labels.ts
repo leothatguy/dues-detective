@@ -1,18 +1,18 @@
 /** How each label is worded and coloured. One place, so the board, the ledgers and the report agree. */
 export const TRANSFER = {
-  placed: { text: "Placed", tone: "pine", help: "Goes to the same member in every valid matching." },
-  doesNotMatter: { text: "Does not matter", tone: "slate", help: "Could go to more than one member, but the same people are paid either way." },
-  needsQuestion: { text: "Needs a question", tone: "amber", help: "Could go to more than one member, and the answer changes who is marked paid." },
+  placed: { text: "Matched", tone: "pine", help: "Only one set of members fits this payment." },
+  doesNotMatter: { text: "Same outcome", tone: "slate", help: "Could go to more than one member, but the same people are paid either way." },
+  needsQuestion: { text: "Ask payer", tone: "amber", help: "Could go to more than one member, and the answer changes who is marked paid." },
   notDues: { text: "Not dues", tone: "slate", help: "Left out of the matching." },
-  fitsNoOne: { text: "Fits no one", tone: "brick", help: "No member's amount fits under the current assumptions." },
+  fitsNoOne: { text: "Unmatched", tone: "brick", help: "Check the name or amount against the dues list." },
   conflict: { text: "Conflict", tone: "brick", help: "More payments than people who could have made them." },
 } as const;
 
 export const MEMBER = {
-  paid: { text: "Paid, certain", tone: "pine" },
+  paid: { text: "Paid", tone: "pine" },
   partPaid: { text: "Part paid", tone: "amber" },
   unpaid: { text: "Not paid", tone: "brick" },
-  depends: { text: "Depends", tone: "amber" },
+  depends: { text: "Needs review", tone: "amber" },
   conflict: { text: "Conflict", tone: "brick" },
 } as const;
 

@@ -4,7 +4,7 @@ import { Button, ButtonRow } from "../ui";
 import { ConfirmationNote } from "./ConfirmationNote";
 import { PayerRequest } from "./PayerRequest";
 import { useBoard, who, type TransferRow } from "./context";
-import { DuesBreakdown, MatchOutcome } from "./MatchReview";
+import { DuesBreakdown, MatchOutcome, MatchSummary } from "./MatchReview";
 import { MemberPicker } from "./MemberPicker";
 import { choiceKey, notDues, placedChoice, type Match } from "./review";
 
@@ -24,6 +24,8 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
   const convex = useConvex();
   const { busy, data: { batch, run } } = ctx;
   const [asking, setAsking] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const optionsId = useId();
   const [notes, setNotes] = useState<Record<string, string | undefined>>({});
   const [saving, setSaving] = useState(false);
   const [selection, setSelection] = useState<string>();
@@ -51,7 +53,12 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
   const key = selection ?? (initial && choiceKey(initial));
   const selected = options.find((option) => choiceKey(option) === key);
   const noteKey = mode === "exclude" ? "exclude" : key;
-  const preview = mode === "exclude" ? notDues : mode === "preview" ? selected : undefined;
+  const choice = mode === "exclude" ? notDues : mode === "manual" ? undefined : selected;
+  const preview = mode === "preview" ? selected : undefined;
+  const many = options.length > 4;
+  const visible = many && !showAll
+    ? [options[0], selected && selected !== options[0] ? selected : options[1]]
+    : options;
 
   useEffect(() => {
     if (mode === "exclude") actions.current?.querySelector("button")?.focus({ preventScroll: true });
@@ -82,11 +89,16 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
       {options.length > 0 && (
         <>
           <div className="match-guide">
-            <h3>Dues from the member list</h3>
-            <span>{initial ? "Only one match fits" : "Select a match to confirm or review"}</span>
+            <h3>{initial ? "One match fits" : "Suggested matches"}</h3>
+            {many ? (
+              <Button kind="link" size="sm" aria-expanded={showAll} aria-controls={optionsId}
+                onClick={() => setShowAll(!showAll)}>
+                {showAll ? "Show fewer matches" : `See ${options.length} possible matches`}
+              </Button>
+            ) : <span>Dues from your member list</span>}
           </div>
-          <div className="match-options" role="group" aria-label="Possible matches">
-            {options.map((option) => {
+          <div id={optionsId} className="match-options" role="group" aria-label="Possible matches">
+            {visible.map((option) => {
               const id = choiceKey(option);
               return (
                 <div className="match-choice" key={id}>
@@ -94,6 +106,10 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
                     onClick={() => {
                       setSelection(id);
                       if (mode !== "preview") setMode("choose");
+                      if (many && showAll) {
+                        setShowAll(false);
+                        requestAnimationFrame(() => actions.current?.scrollIntoView({ block: "nearest" }));
+                      }
                     }}>
                     <DuesBreakdown choice={option} amount={transfer.amount} />
                   </button>
@@ -106,6 +122,7 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
       )}
       {more}
       <div ref={actions} className="match-actions scroll-mb-6">
+        {choice && <MatchSummary transfer={transfer} choice={choice} />}
         {mode === "manual" ? (
           <MemberPicker transfer={transfer} onCancel={cancel} onPick={confirm} />
         ) : mode === "exclude" ? (
@@ -138,11 +155,18 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
               onClick={() => { setComparing(false); setMode("exclude"); }}>It is not dues</Button>}
             {compare && <Button kind="ghost" size="sm" className="compare-ledgers ml-auto text-action"
               aria-expanded={comparing} aria-controls={comparing ? comparisonId : undefined}
-              onClick={() => setComparing(!comparing)}>Compare ledgers <span aria-hidden="true">{comparing ? "−" : "+"}</span></Button>}
+              onClick={() => setComparing(!comparing)}>Compare outcomes <span aria-hidden="true">{comparing ? "−" : "+"}</span></Button>}
           </ButtonRow>
         )}
+        {preview && (
+          <section id={previewId} className="match-preview text-sm" aria-live="polite">
+            <h3 className="kicker mb-2">What would change?</h3>
+            <MatchOutcome transfer={transfer} choice={preview} />
+            <p className="mt-2 text-xs text-soft">You can undo this in Activity.</p>
+          </section>
+        )}
         {compare && comparing && mode !== "manual" && mode !== "exclude" && (
-          <section ref={comparison} id={comparisonId} tabIndex={-1} aria-label="Compare ledgers"
+          <section ref={comparison} id={comparisonId} tabIndex={-1} aria-label="Compare outcomes"
             className="my-4 rounded-lg border-y border-rule py-4"
             onKeyDown={(event) => { if (event.key === "Escape") closeComparison(); }}>
             <Button kind="link" size="sm" className="mb-3" onClick={closeComparison}>Back to matches</Button>
@@ -151,6 +175,7 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
           </section>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-x-1 border-t border-dashed border-rule pt-1">
+          {!choice && !asking && <span className="text-sm text-soft">Not sure who it covers?</span>}
           <Button size="sm" kind="ghost" className="ask-payer text-action" disabled={busy}
             aria-expanded={asking} onClick={() => setAsking(!asking)}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
@@ -167,13 +192,6 @@ export function MatchChooser({ transfer, options, onConfirm, compare, ruleOut, s
           onAddNote={mode !== "manual" && noteKey && !notes[noteKey]
             ? (note) => setNotes((drafts) => ({ ...drafts, [noteKey]: note }))
             : undefined} />}
-        {preview && (
-          <section id={previewId} className="match-preview text-sm" aria-live="polite">
-            <h3 className="kicker mb-2">If you confirm</h3>
-            <MatchOutcome transfer={transfer} choice={preview} />
-            <p className="mt-2 text-xs text-soft">You can undo this in Activity.</p>
-          </section>
-        )}
       </div>
     </>
   );

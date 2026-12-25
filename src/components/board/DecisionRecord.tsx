@@ -54,7 +54,7 @@ export function DecisionRecord({ answer, history = false }: { answer: Answer; hi
   if (!evidence) return null;
   const current = answer.undoneAt === undefined && answer.atVersion === data.batch.version;
   if (current && (!statement.allowReminders || statement.disputed)) {
-    return <p className="mt-3 text-sm text-amber">Check the batch before relying on this result.</p>;
+    return <p className="mt-3 text-sm text-amber">Review the payments before sending reminders.</p>;
   }
   if (!current && !history) return null;
 
@@ -66,35 +66,35 @@ export function DecisionRecord({ answer, history = false }: { answer: Answer; hi
       ? [{ member: row, balance }] : [];
   });
   const label = history ? `Replay decision · Version ${answer.atVersion}`
-    : reminders.length === 1 ? "Why this reminder?" : reminders.length ? "Why these reminders?" : "How the answer changed this batch";
+    : reminders.length === 1 ? "Why this reminder?" : reminders.length ? "Why these reminders?" : "How this affected payments";
   return (
     <>
       {!history && before > after && (
         <div className="answer-delta">
-          <span>Transfers needing a question</span>
+          <span>Payments needing an answer</span>
           <strong className="num">{before} <span aria-hidden="true">→</span><span className="sr-only">down to</span> {after}</strong>
         </div>
       )}
       {reminders.length > 0 && (
         <section className="answer-reminders" aria-label="Balances from this answer">
-          <h4 className="kicker">Still owed after this answer</h4>
+          <h4 className="kicker">Still to pay</h4>
           {reminders.map(({ member, balance }) => (
             <Reminder key={member._id} member={member} balance={balance} showName />
           ))}
         </section>
       )}
-      <details className="mt-3 text-sm [overflow-wrap:anywhere]" open={!history && evidence.placed <= 5 && changed <= 6}>
+      <details className="mt-3 text-sm [overflow-wrap:anywhere]" open={data.isDemo && !history && evidence.placed <= 5 && changed <= 6}>
         <summary className="min-h-11 py-3 font-semibold text-action">{label}</summary>
         {history && (
           <p className="mb-2 text-soft">
             {current ? "Recorded with this answer." : "Historical result. Check Members for current balances."}
-            {before !== after && ` Transfers needing a question changed from ${before} to ${after}.`}
+            {before !== after && ` Payments needing an answer changed from ${before} to ${after}.`}
           </p>
         )}
         <Chain answer={answer} evidence={evidence} />
         {uncovered.length > 0 && uncovered.length <= 3 && (
           <p className="mt-3 rounded-lg bg-tint px-3 py-2">
-            After checking the whole batch, no transfer covered dues for {who(ctx, uncovered)}.
+            We checked all payments and no transfer covered dues for {who(ctx, uncovered)}.
           </p>
         )}
         {changed > 0 && (

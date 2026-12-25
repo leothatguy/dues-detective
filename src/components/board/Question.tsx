@@ -43,13 +43,13 @@ export function Question({ options }: { options: Choice[] }) {
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="kicker">Next question</p>
           <span className="text-[.8125rem] text-soft">
-            Bank export · {shortDate(t.date) || "No date"}{t.sender && ` · From ${t.sender}`}
+            Payment · {shortDate(t.date) || "No date"}{t.sender && ` · From ${t.sender}`}
           </span>
         </div>
         <h2 id="next-question">Whose dues does this cover?</h2>
         <p className="question-hint">
           {sample
-            ? "Both families’ dues add up to 105.00. Read the sample reply, then choose the family it names."
+            ? "Either family could have paid 105.00. Read the sample reply, then select the family it names."
             : matchReason(t.mark?.evidence, options, exact, t.amount)}
         </p>
         {sample && (
@@ -66,7 +66,7 @@ export function Question({ options }: { options: Choice[] }) {
         )}
         <MatchChooser transfer={t} options={options} compare={canCompare ? <Ledgers /> : undefined}
           onConfirm={(memberIds, note) => ctx.answer(t._id, memberIds.length ? "confirm" : "notDues", memberIds, note)}
-          more={options.length >= 24 && <p className="mt-2 text-sm text-soft">Showing up to 24 matches. Use Someone else to search the full list.</p>} />
+          more={options.length >= 24 && <p className="mt-2 text-sm text-soft">Use Someone else to find any member by name.</p>} />
       </div>
     </section>
   );
@@ -82,7 +82,7 @@ export function LatestAnswer() {
   return (
     <section className="saved-match rise" aria-label="Latest answer">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="kicker">Answer saved · {latest.byName}</p>
+        <p className="kicker">Decision saved · {latest.byName}</p>
         <Button disabled={ctx.busy} size="sm" onClick={() => void ctx.undo(latest._id)}>Undo</Button>
       </div>
       <h3>{transfer.reference || shortDate(transfer.date)} · {money(transfer.amount)}</h3>
