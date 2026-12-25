@@ -101,11 +101,11 @@
 .batch-loading { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 6rem 1rem; color: var(--color-soft); }
 .batch-loading svg { width: 3.5rem; height: 3.5rem; animation: pulse 1.45s alternate infinite; }
 @keyframes pulse { from { opacity: .5; } to { opacity: 1; } }
-@media (width < 64rem) {
+@container board (width < 58rem) {
   .board-layout { display: flex; flex-direction: column; gap: 0; }
   .summary-toggle { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .3rem; font-size: .8125rem; color: var(--color-soft); width: 100%; min-height: 44px; }
   .summary-toggle strong { color: var(--color-action); font-weight: 550; }
-  #batch-details { display: none; }
+  #batch-details { display: none; position: static; }
   #batch-details.is-open { display: grid; order: -1; padding: 1rem 0; margin-bottom: 1rem; border-bottom: 1px solid var(--color-rule-strong); }
   #batch-panel[data-view=review] { padding-top: .25rem; }
 }
@@ -127,19 +127,51 @@
   .match-guide { margin-top: .9rem; }
   .match-preview { padding: .9rem; }
 }
-/* Stack the receipt fields when enlarged text leaves no room for two columns. */
-@container board (width < 17rem) {
-  .bank-stub { grid-template-columns: minmax(0, 1fr); padding: .75rem 14px; }
+@container board (width < 20rem) {
+  .save-error { position: static; flex-wrap: wrap; gap: .25rem; padding: .45rem; }
+  .save-error button { flex: none; }
+}
+
+.sample-clue, .answer-delta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem 1rem;
+  margin-top: .875rem;
+  border-radius: .65rem;
+  padding: .5rem .875rem;
+  font-size: .875rem;
+}
+.sample-clue { background: var(--color-mist); color: var(--color-soft); }
+.sample-clue strong { color: var(--color-ink); font-weight: 600; }
+.sample-clue summary { font-weight: 570; color: var(--color-action); padding-block: .25rem; }
+.sample-clue details[open] { flex-basis: 100%; }
+.sample-clue blockquote { margin: .5rem 0; padding-left: .75rem; border-left: 2px solid var(--color-ice); color: var(--color-ink); }
+.sample-clue footer { margin-top: .3rem; font-size: .8125rem; color: var(--color-soft); }
+.answer-delta { background: var(--color-pine-soft); color: var(--color-pine); font-weight: 550; }
+.answer-delta strong { font-size: 1.25rem; font-weight: 500; }
+.placed-list { font-size: .875rem; margin-top: .875rem; }
+.placed-list summary { padding-block: .375rem; font-weight: 600; }
+.placed-list li { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .5rem 0; }
+.placed-list li + li { border-top: 1px dashed var(--color-rule); }
+.placed-list .num { font-size: .8125rem; color: var(--color-action); }
+#batch-panel { container: batch / inline-size; }
+@container batch (width < 27rem) {
+  .stub-caption { font-size: .6875rem; }
+  .bank-stub { gap: .5rem; padding: 1rem; grid-template-columns: minmax(0,1fr) auto; }
   .bank-stub svg { display: none; }
-  .stub-total { border: 0; border-top: 1px dashed #c1cbff; padding: .45rem 0 0; max-width: none; text-align: left; }
   .stub-reference, .stub-total .num { font-size: 1.25rem; }
+  .stub-total { max-width: none; padding-left: .625rem; }
+}
+@container batch (width < 18rem) {
+  .bank-stub { grid-template-columns: minmax(0, 1fr); padding: .75rem 12px; }
+  .stub-total { border: 0; border-top: 1px dashed #c1cbff; padding: .45rem 0 0; text-align: left; }
   .question-body { padding: .75rem 12px; }
   .question-body h2 { font-size: 1.35rem; }
   .match-card, .match-preview { padding: .5rem 10px; }
   .choice-name { font-size: .9375rem; gap: .2rem; }
-}
-
-@container board (width < 20rem) {
-  .save-error { position: static; flex-wrap: wrap; gap: .25rem; padding: .45rem; }
-  .save-error button { flex: none; }
+  .saved-match { padding: .75rem 12px; }
+  .saved-match h3 { font-size: 1.25rem; }
+  .answer-delta, .sample-clue { padding: .5rem; }
 }
