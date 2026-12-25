@@ -1,12 +1,14 @@
 import rateLimiter from "@convex-dev/rate-limiter/test";
 import workflow from "@convex-dev/workflow/test";
 import { convexTest } from "convex-test";
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { reportSnapshot } from "../shared/collections";
+import { Ledgers } from "../src/components/board/Ledgers";
+import { Question, LatestAnswer } from "../src/components/board/Question";
 import { Activity } from "../src/components/board/Activity";
 import { Board, type BoardData } from "../src/components/board/context";
 import { matchImpact, matchReason } from "../src/components/board/review";
@@ -27,14 +29,18 @@ async function demo() {
   return { t, args, read, data, question, transfer };
 }
 
-function activity(data: BoardData) {
+function renderBoard(data: BoardData, children: ReactElement) {
   const value = {
     data, statement: reportSnapshot(data), token: undefined, busy: false,
     member: new Map(data.members.map((m) => [m._id, m])),
     transfer: new Map(data.transfers.map((t) => [t._id, t])),
     answer: vi.fn(), undo: vi.fn(), withWrite: vi.fn(),
   };
-  return renderToStaticMarkup(createElement(Board.Provider, { value }, createElement(Activity)));
+  return renderToStaticMarkup(createElement(Board.Provider, { value }, children));
+}
+
+function activity(data: BoardData) {
+  return renderBoard(data, createElement(Activity));
 }
 
 describe("previewing a dues match", () => {
@@ -47,6 +53,18 @@ describe("previewing a dues match", () => {
     vi.unstubAllEnvs();
   });
 
+  it("keeps the fictional reply out of uploads and incomplete or disputed checks", async () => {
+    const { data, question } = await demo();
+    const render = (board: BoardData) => renderBoard(board, createElement(Question, { options: question.options }));
+    expect(render(data)).toContain("Read sample reply");
+    expect(render({ ...data, isDemo: false })).not.toContain("Read sample reply");
+    expect(render({ ...data, batch: { ...data.batch, complete: false } })).not.toContain("Read sample reply");
+    const run = { batchVersion: data.batch.version, status: "disagreed" } as BoardData["run"];
+    expect(render({ ...data, run })).not.toContain("Read sample reply");
+    expect(renderBoard(data, createElement(Ledgers))).toContain("70.00 is still due in both ledgers");
+    expect(renderBoard({ ...data, run }, createElement(Ledgers))).not.toContain("due in both ledgers");
+  });
+
   it.each([2, 3])("shows exactly the changes saved for the household of %i", async (size) => {
     const { t, args, read, data, question, transfer } = await demo();
     const choice = question.options.find((o) => o.memberIds.length === size)!;
@@ -57,6 +75,13 @@ describe("previewing a dues match", () => {
 
     await t.mutation(api.answers.give, { ...args, kind: "confirm", transferId: transfer._id, memberIds: choice.memberIds });
     const saved = await read();
+    const receipt = renderBoard(saved, createElement(LatestAnswer, { previous: data }));
+    expect(receipt).toContain("4 transfers placed");
+    expect(receipt).toContain("Who changed · 3 members");
+    expect(receipt).toContain(size === 3 ? "70.00 due" : "35.00 due");
+    expect(receipt).toContain(size === 3 ? "Maya Novak" : "Leo Novak");
+    expect(renderBoard(saved, createElement(LatestAnswer, { previous: saved }))).not.toContain("4 transfers placed");
+    expect(renderBoard(saved, createElement(LatestAnswer, {}))).not.toContain("Transfers needing a question");
     const before = new Map(data.members.map((m) => [m._id, m.mark?.label]));
     expect(preview?.changes).toEqual(saved.members
       .filter((m) => before.get(m._id) !== m.mark?.label)
