@@ -2,7 +2,7 @@
 
 - **Project:** Dues Detective
 - **Event:** Build Break
-- **What it does:** Matches a club's bank transfers to its member list, shows every way the books could balance, and asks the treasurer the one question that settles the most members instead of guessing who paid.
+- **What it does:** Helps club treasurers match dues to bank transfers, compare valid ledgers and ask the question that resolves the most uncertainty about who paid.
 - **Live app:** https://kindhearted-bullfrog-31.convex.site
 - **Repo:** https://github.com/leothatguy/dues-detective
 - **Frontend:** Convex static hosting
@@ -13,44 +13,37 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-24T19:53:15Z
+- **Last updated:** 2026-12-25T01:10:12Z
 
 ## Partner evidence
 
-- **Convex:** the whole backend. The matching engine runs inside the mutation that stores an answer, so the answer and every label that follows from it commit together and reach every open browser at once; a version number on each batch rejects late results (`convex/schema.ts`, `convex/solve.ts`, `convex/answers.ts`, `convex/batches.ts`, `convex/matching.ts`, `convex/crons.ts`)
-- **WorkOS:** AuthKit sign-in for treasurers and one WorkOS organisation per group; the demo needs no sign-in. Checked on the live site with a test user: sign-in, a group with its WorkOS organisation and admin membership, upload, answers and a report (`convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx`)
-- **Daytona:** a fresh sandbox per run for Google OR-Tools CP-SAT, an independent exact solver that re-proves every label and finds the valid ledger that differs most from the first; it is sent member indexes only. On the live site the demo batch comes back as 34 checks, both solvers agreeing (`convex/daytona.ts`, `convex/solve.ts`)
-- **Composio:** writes each frozen report into a new tab of a Google Sheet, with Composio holding the Google sign-in. Demo reports on the live site land in a real sheet, and the report shows a link to its tab (`convex/sheets.ts`, `convex/reports.ts`)
-- **Sentry:** spans and errors for the sandbox and sheet actions, an alert if the two solvers ever disagree, and browser errors (`convex/monitoring.ts`, `src/main.tsx`)
+- **Convex:** A mutation saves the treasurer's decision and recalculates the affected labels together. Live queries update the board and group totals. Workflow schedules the independent check, and a batch version prevents a late result overwriting a later correction. Rate Limiter protects external calls. Static Hosting serves the app and walkthrough (`convex/schema.ts`, `convex/convex.config.ts`, `convex/answers.ts`, `convex/solve.ts`, `convex/orgs.ts`, `convex/crons.ts`)
+- **WorkOS:** AuthKit signs treasurers in. Group creation provisions a WorkOS organisation and admin membership. Tested the signed-in path with a test account on December 23. The fictional demo needs no account (`convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx`)
+- **Daytona:** Google OR-Tools CP-SAT independently checks competing allocations in a sandbox. It receives indexed choices without names, amounts or bank references. The December 25 production demo returned 34 checks in agreement (`convex/daytona.ts`, `convex/matching.ts`, `convex/solve.ts`)
+- **Composio:** A treasurer can create or link a spreadsheet. New reports write a frozen set of rows to a new tab. Verified a live demo tab on December 23 and exercised file creation with simulated responses (`convex/sheets.ts`, `convex/reports.ts`, `tests/sheets.test.ts`)
+- **Sentry:** Browser errors, action timings and alerts on solver disagreements. The browser disables user information and URL query parameters in its collection settings (`convex/monitoring.ts`, `src/main.tsx`)
 
-## What makes it different
+## Try the decision
 
-A transfer marked `GARCIA 105.00` could cover three dues of 35.00 on Mill Road
-or two dues of 70.00 and 35.00 on Elm Street. Both totals fit, yet the choice
-changes who still owes dues. Dues Detective checks the whole batch together.
+[Start the demo](https://kindhearted-bullfrog-31.convex.site/demo) or
+[watch the 49-second walkthrough](https://kindhearted-bullfrog-31.convex.site/watch.html).
+The club and its 63 members are fictional.
 
-- A match is called certain only when **no other valid matching of the whole batch exists**.
-- Unclear transfers are split into those that change who is paid and those that do not, so the treasurer is asked only about the first kind.
-- Two complete ledgers that both balance are shown side by side, with the members who differ.
-- The next question is the transfer whose worst-case answer settles the most undecided members. In the demo, 1 answer settles 4 unclear transfers.
+1. Choose **Compare ledgers**. The 105.00 GARCIA payment fits two families.
+   The other transfers leave 70.00 outstanding in both ledgers. Either
+   Diego owes it all, or Sofia and Mateo owe 35.00 each.
+2. Choose **Back to matches** and **Read sample reply**. Select Mill Road.
+   **Review** previews the effect. **Confirm** saves the answer.
+3. The number of transfers needing a question falls from four to zero.
+   The decision also resolves LEO, NOVAK and MAYA. Try **Undo** and compare
+   the other outcome.
+4. Priya's short payment is a separate issue. With full payment required,
+   her 40.00 transfer stays under review and no reminder is offered.
 
-No AI model is involved in the matching. Every label is a proved fact about the
-batch, checked two independent ways.
-
-## What a judge can check in one minute
-
-1. Press **Try the demo batch**. The fictional club has 63 members and 42
-   transfers. The demo needs no sign-in.
-2. Open **Two ledgers** to see which three members have different payment
-   statuses. Return to **Review** and select Mill Road to preview the match.
-   Diego would still owe 70.00. Select Elm Street and Sofia and Mateo would
-   each owe 35.00.
-3. Press **Confirm match**. Four transfers settle together. The short payment
-   for Priya Patel still needs review. Use **Undo** to try the other answer.
-4. Check the second solver's result in the sidebar or under **Batch details**
-   on a phone. To change an assumption, flip the switch and press **Apply changes**.
-5. Open **Report** and press **Write report** to save a numbered copy. The CSV
-   stays available even if the Google Sheets export fails.
+A transfer can be certain even when several complete ledgers fit. The same
+members must receive it in every valid allocation under the selected rules.
+A search that runs out of time leaves the unresolved facts open. If the
+independent check disagrees, the app pauses new reports and reminders.
 
 ## Log
 
@@ -282,3 +275,25 @@ checks covered 84 draft and note cases, 81 upload layouts and 188 dashboard
 cases. Synced the development backend and verified its function list.
 The hosted frontends and production backend stayed unchanged. No messages
 were sent or real member records used in these checks.
+
+### 2026-12-25 - b623832
+
+Added a fictional payer reply to the opening demo question. Comparing ledgers
+now preserves the selected household and its draft note. A confirmation shows
+the exact linked transfers and changed statuses from consecutive versions.
+The board, reminders and reports now agree on named short payments. A current
+solver disagreement blocks new reports without changing older copies
+(`src/components/board/Question.tsx`, `shared/collections.ts`,
+`convex/reports.ts`, `tests/reportSafety.test.ts`).
+
+All 86 tests passed, including the OR-Tools comparison. Ran 180 offline
+interface checks at 16 screen and text sizes. An intercepted browser timing
+sample omitted a test query parameter. Published the backend, frontend and
+captioned walkthrough to development, then production.
+
+On both hosted sites a fresh visitor opened the demo without signing in.
+The initial board showed 42 transfers and both solvers agreed on 34 checks.
+The production check showed 3.0 seconds. Confirming Mill Road placed all
+four linked transfers. Verified Diego's 70.00 draft, Priya's report preview,
+undo and video seeking. No message was sent and no live report was written
+during these runs. The signed-in Google Drive flow was not repeated.
