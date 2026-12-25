@@ -62,6 +62,9 @@ and Grace. Try counting Ada twice to see the conflict.
    transfers. Check the count and total, then choose **Start period**.
 4. For the next collection, choose **Start new period**. **Reuse member list**
    copies names, households, codes and dues. Payments and answers start fresh.
+   Tick **Carry unpaid balances forward** to add what each member still owes
+   to their new dues. Balances still under review stay behind and are counted
+   in a note. The member list shows how much of each amount was carried.
 
 ## Record late payments and new members
 
@@ -76,6 +79,14 @@ and Grace. Try counting Ada twice to see the conflict.
   **Record** next to a name fills in the remaining amount. Change it for an
   instalment. **Members** lets you filter by household, record a family
   payment and review draft reminders. **Payments** shows bank entries.
+- **Add a bank file** takes a newer export of the same account into the open
+  period. Find it under **Record payment**, then **Bank CSV**, or in **More
+  options**. Rows already in the period are left out, so the full statement
+  is fine. A row with the date and amount of a payment you entered by hand
+  is held back until you tick it as separate money.
+- **Matching settings** has **Allow a small difference** for bank fees and
+  rounding. A payment that close to the dues counts as paid in full when
+  nothing fits exactly. The totals show the difference on its own line.
 - **Add members** lets a family join mid-period. Reuse that period’s list
   to include the new members next time.
 - **Payment history** lets you look up a name or member code across five
@@ -86,6 +97,19 @@ The app adds the amounts and retains the original bank rows. A family payment
 entered against several people must cover their full dues. If a shared part
 payment has no verified split, individual balances stay blank. An unidentified
 unmatched transfer equal to a remaining instalment also holds the reminder.
+
+### Share a group with another treasurer
+
+In **My groups**, open **Treasurers** and choose **Invite a treasurer**. Copy
+the link and send it to one person. It works once, expires after 7 days and
+can be cancelled before it is used. The person signs in or creates an
+account, then chooses **Join this group**.
+
+An invited treasurer can open and start periods, record payments, answer
+questions and save reports. **Activity & undo** shows their name on each
+decision. Only the owner invites or removes people, deletes a period and
+manages the Google Sheets connection. **Remove** ends access at once and
+keeps the earlier decisions. A group can have up to 10 invited treasurers.
 
 ### Ask the payer privately
 
@@ -143,11 +167,11 @@ updates at once.
 |---|---|---|
 | **Convex** | Database, live queries, and the solve itself inside the mutation. A version number on each batch stops a slow result overwriting a newer answer. | `convex/schema.ts`, `convex/solve.ts`, `convex/answers.ts` |
 | Convex **Workflow** component | The durable cross-check: wait for answers to settle, run the second solver, store the result only if still current. | `convex/solve.ts` |
-| Convex **Rate Limiter** component | Limits on demo starts, answers, reply links, uploads, sandbox runs and sheet writes. | `convex/solve.ts` |
+| Convex **Rate Limiter** component | Limits on demo starts, answers, reply links, invitations, uploads, sandbox runs and sheet writes. | `convex/solve.ts` |
 | Convex **Static Hosting** component | Convex serves the built React app itself, so the whole product is one deployment. | `convex/convex.config.ts` |
 | **Daytona** | Google OR-Tools CP-SAT checks competing allocations independently in a sandbox. It receives indexed options without names, references or amounts. A disagreement blocks new reports and reminders. | `convex/daytona.ts` |
 | **Composio** | Creates a spreadsheet for a group or uses an existing one. Each report gets a new tab. Composio holds the Google sign-in. | `convex/sheets.ts` |
-| **WorkOS** | Sign-in for treasurers, and one organisation per group. | `convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx` |
+| **WorkOS** | Sign-in for treasurers and one organisation per group. An invited treasurer becomes a member of that organisation and leaves it when removed. | `convex/auth.config.ts`, `convex/orgs.ts`, `convex/team.ts`, `src/lib/session.tsx` |
 | **Sentry** | Errors and timings for the outside calls, and an alert if the two solvers ever disagree. | `convex/monitoring.ts`, `src/main.tsx` |
 
 Every partner is optional at run time. With no keys set, the demo still works:
@@ -211,7 +235,7 @@ Set on the Convex deployment with `npx convex env set NAME value`:
 | Name | Needed for |
 |---|---|
 | `WORKOS_CLIENT_ID` | Sign-in (required by `convex/auth.config.ts`) |
-| `WORKOS_API_KEY` | Creating a WorkOS organisation for each group |
+| `WORKOS_API_KEY` | Creating a WorkOS organisation for each group and memberships for invited treasurers |
 | `DAYTONA_API_KEY` | The CP-SAT cross-check |
 | `COMPOSIO_API_KEY` | Creating group spreadsheets and writing reports to Google Sheets |
 | `DEMO_SHEET_ID`, `DEMO_SHEET_USER` | The sheet demo reports are written to |
@@ -247,7 +271,15 @@ npm test
 - `tests/payerQuestion.test.ts` and `tests/transferRequests.test.ts` cover private
   questions, link expiry, revocation and one-use replies.
 - `tests/periodChanges.test.ts`, `tests/challenge.test.ts` and
-  `tests/households.test.ts` cover late arrivals, instalments and family totals.
+  `tests/households.test.ts` cover late arrivals, instalments, family totals
+  and carried balances.
+- `tests/bankImport.test.ts` checks which rows of a newer bank file are new,
+  repeated or the same as a payment entered by hand.
+- `tests/tolerance.test.ts` checks the allowed difference from the setting to
+  the totals. `tests/matching.test.ts` and `tests/cpsat.test.ts` compare it
+  with brute force and CP-SAT on 400 more random batches.
+- `tests/team.test.ts` checks invitations, one-use links, what an invited
+  treasurer can do and that removal ends access.
 - `tests/exportRows.test.ts` and `tests/reportHistory.test.ts` check current
   downloads and access to older snapshots.
 - `tests/memberList.test.ts` checks that copied lists remain independent.
@@ -275,14 +307,16 @@ npm test
 ## Your members' data
 
 - The demo uses invented names. Each visitor gets a private copy, deleted after 24 hours.
-- Only the signed-in owner can open a private period. **More options** includes **Delete period**. Deletion removes the app’s copy, including payments, member list and reports.
+- Only the group’s owner and the treasurers they invite can open a private period. The owner’s **More options** includes **Delete period**. Deletion removes the app’s copy, including payments, member list and reports.
+- An invitation link is stored as a digest, so the link itself cannot be read back from the database.
 - The sandbox never receives names, amounts or references.
 - Error reports from the browser tell Sentry not to record the visitor's IP address.
 - Member lists and bank rows are personal data. Remove account numbers before you upload.
 
 ## Limits
 
-- One currency per batch, and amounts must match exactly. Bank fees taken out of a transfer are not handled.
+- One currency per batch. Amounts must match the dues exactly unless you allow a small difference in **Matching settings**.
+- A carried balance is added to the member’s dues. A payment for the new dues alone then counts as a short payment.
 - Automatic group matches use only members of one household. A treasurer can select other combinations manually.
 - You can enter members and payments by hand, paste a member list or import CSV files. PDF statements are unsupported.
 - Each batch supports up to 1,500 members, 2,500 transfers and 2,500 recorded decisions.
