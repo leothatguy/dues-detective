@@ -15,7 +15,7 @@ export function Opening() {
         <div className="opening-copy">
           <h1 id="opening-title">Who paid <span>for whom?</span></h1>
           <p className="opening-intro">
-            Two families owe 105.00 each. One bank transfer just says GARCIA. Who still needs a reminder?
+            Your club received 105.00 marked GARCIA. Two families fit. Use one reply to match four transfers and see who still owes 70.00.
           </p>
           <div className="opening-actions">
             <button className="opening-primary" onClick={() => go("/demo")}>
@@ -30,7 +30,15 @@ export function Opening() {
               </button>
             )}
           </div>
-          <p className="opening-note">Fictional club data. No sign-in needed.</p>
+          <p className="opening-note">
+            <span>Fictional club. No sign-in needed.</span>
+            <a href="/watch.html">
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 2.5 13 8l-9 5.5z" fill="currentColor" />
+              </svg>
+              Watch in 49 seconds
+            </a>
+          </p>
         </div>
         <Receipt />
         <a className="opening-compare" href="#example">

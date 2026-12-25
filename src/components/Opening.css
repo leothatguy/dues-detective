@@ -81,7 +81,18 @@
 }
 .opening-actions .opening-primary { background: var(--color-cobalt); color: white; border-color: var(--color-cobalt); }
 .opening button:disabled { color: var(--muted); }
-.opening-note { color: var(--muted); font-size: .875rem; margin-top: .95rem; letter-spacing: -.01em; }
+.opening-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  color: var(--muted);
+  font-size: .875rem;
+  margin-top: .6rem;
+  letter-spacing: -.01em;
+}
+.opening-note a { display: inline-flex; align-items: center; gap: .25rem; color: var(--color-ice); }
+.opening-note a:hover { text-decoration: underline; text-underline-offset: .25em; }
 .opening-print { position: absolute; left: 44%; width: 64%; top: 0; height: 100%; pointer-events: none; }
 .opening-print img { width: 100%; height: 100%; }
 .opening-reprint {
