@@ -26,6 +26,7 @@ export const limits = new RateLimiter(components.rateLimiter, {
   payerLink: { kind: "token bucket", rate: 20, period: MINUTE, capacity: 20 },
   payerReply: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 120 },
   upload: { kind: "token bucket", rate: 10, period: HOUR, capacity: 10 }, // per treasurer
+  invite: { kind: "token bucket", rate: 20, period: HOUR, capacity: 20 }, // per group
   sandbox: { kind: "token bucket", rate: 20, period: MINUTE, capacity: 20 }, // Daytona quota
   sheetReport: { kind: "fixed window", rate: 40, period: HOUR }, // Google Sheets quota
 });
@@ -87,7 +88,7 @@ export async function resolve(ctx: MutationCtx, batch: Doc<"batches">, version: 
     const next = {
       batchId: batch._id, transferId: t.transferId as Id<"transfers">, label: t.label, evidence: t.evidence,
       why: t.why, group: t.group ?? undefined, checked: t.checked,
-      options: kept.map((i) => ({ memberIds: t.options[i].memberIds as Id<"members">[], part: t.options[i].part, possible: t.options[i].possible })),
+      options: kept.map((i) => ({ ...t.options[i], memberIds: t.options[i].memberIds as Id<"members">[] })),
       optionCount: t.options.length,
       ledgerA: t.ledgerA === null ? undefined : kept.indexOf(t.ledgerA),
       ledgerB: t.ledgerB === null ? undefined : kept.indexOf(t.ledgerB),

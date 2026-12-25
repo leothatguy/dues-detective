@@ -3,8 +3,9 @@
  *
  * Sign-in is WorkOS AuthKit: the browser holds a WorkOS session, Convex checks
  * its token (see auth.config.ts) and `identity.subject` is the WorkOS user id.
- * Each group is also created as a WorkOS organisation with the treasurer as
- * admin, so the second reviewer can be invited through WorkOS in Week 3.
+ * Each group is also a WorkOS organisation. Its owner is the admin, and every
+ * treasurer the owner invites (./team.ts) becomes a member of it, so a group's
+ * dues can be shared without sharing a password.
  *
  * A demo batch has no owner. It belongs to whoever holds its random token.
  */
@@ -18,21 +19,29 @@ import { env, internalAction, internalMutation, mutation, query, type MutationCt
 export type Actor = { id: string; name: string };
 type Ctx = QueryCtx | MutationCtx;
 
+/** The caller's seat in a group: the owner who created it, or a treasurer the owner invited. */
+export async function seat(ctx: Ctx, org: Doc<"orgs"> | null): Promise<(Actor & { owner: boolean }) | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity || !org) return null;
+  if (org.ownerSubject === identity.subject) return { id: identity.subject, name: org.ownerName, owner: true };
+  const invited = await ctx.db.query("treasurers")
+    .withIndex("by_org", (q) => q.eq("orgId", org._id).eq("subject", identity.subject)).unique();
+  return invited && { id: identity.subject, name: invited.name, owner: false };
+}
+
 /** The batch, if this caller may open it. Null otherwise: never leak whether it exists. */
 export async function openBatch(
   ctx: Ctx, batchId: Id<"batches">, demoToken: string | undefined,
-): Promise<{ batch: Doc<"batches">; actor: Actor } | null> {
+): Promise<{ batch: Doc<"batches">; actor: Actor; owner: boolean } | null> {
   const batch = await ctx.db.get("batches", batchId);
   if (!batch) return null;
   if (batch.demoSessionId) {
     const session = await ctx.db.get("demoSessions", batch.demoSessionId);
     if (!session || !demoToken || session.token !== demoToken) return null;
-    return { batch, actor: { id: "demo:" + session._id, name: "Demo visitor" } };
+    return { batch, actor: { id: "demo:" + session._id, name: "Demo visitor" }, owner: true };
   }
-  const identity = await ctx.auth.getUserIdentity();
-  const org = batch.orgId ? await ctx.db.get("orgs", batch.orgId) : null;
-  if (!identity || !org || org.ownerSubject !== identity.subject) return null;
-  return { batch, actor: { id: identity.subject, name: org.ownerName } };
+  const who = await seat(ctx, batch.orgId ? await ctx.db.get("orgs", batch.orgId) : null);
+  return who && { batch, actor: { id: who.id, name: who.name }, owner: who.owner };
 }
 
 export async function requireBatch(ctx: Ctx, batchId: Id<"batches">, demoToken: string | undefined) {
@@ -41,24 +50,66 @@ export async function requireBatch(ctx: Ctx, batchId: Id<"batches">, demoToken: 
   return found;
 }
 
-export async function requireOrg(ctx: Ctx, orgId: Id<"orgs">): Promise<Doc<"orgs">> {
-  const identity = await ctx.auth.getUserIdentity();
+/** Any treasurer of the group may work on its dues. Who is in the group and
+ * where its reports go stay with the owner (`ownerOnly`). */
+export async function requireOrg(ctx: Ctx, orgId: Id<"orgs">, ownerOnly = false): Promise<Doc<"orgs">> {
   const org = await ctx.db.get("orgs", orgId);
-  if (!identity || !org || org.ownerSubject !== identity.subject) {
-    throw new ConvexError("Sign in as this group's treasurer first.");
-  }
+  const who = await seat(ctx, org);
+  if (!org || !who) throw new ConvexError("Sign in as this group's treasurer first.");
+  if (ownerOnly && !who.owner) throw new ConvexError("Only the group's owner can change this.");
   return org;
 }
 
-/** The signed-in treasurer's groups, each with its batches. */
+const workos = async (key: string, method: string, path: string, body?: unknown, once?: string) => {
+  const res = await fetch("https://api.workos.com" + path, {
+    method, body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(once ? { "Idempotency-Key": once } : {}) },
+  });
+  if (!res.ok) throw new Error(`WorkOS ${method} ${path.split("?")[0]} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const text = await res.text();
+  return text ? (JSON.parse(text) as { id?: string; data?: { id: string }[] }) : null;
+};
+const MEMBERSHIPS = "/user_management/organization_memberships";
+
+/** Create the matching WorkOS organisation and make the treasurer its admin. */
+export const provision = internalAction({
+  args: { orgId: v.id("orgs"), name: v.string(), userId: v.string() },
+  handler: async (ctx, args) => {
+    const key = env.WORKOS_API_KEY;
+    if (!key) return;
+    const call = (path: string, body: unknown) => workos(key, "POST", path, body, `${args.orgId}:${path}`);
+    const organisation = await call("/organizations", { name: args.name, external_id: args.orgId });
+    await call(MEMBERSHIPS, { user_id: args.userId, organization_id: organisation!.id, role_slug: "admin" });
+    await ctx.runMutation(internal.orgs.linked, { orgId: args.orgId, workosOrgId: organisation!.id! });
+  },
+});
+
+/** Keep WorkOS in step with a seat: an invited treasurer joins the group's organisation, and leaves it when removed. */
+export const enrol = internalAction({
+  args: { organisation: v.string(), userId: v.string(), remove: v.optional(v.boolean()) },
+  handler: async (_ctx, { organisation, userId, remove }) => {
+    const key = env.WORKOS_API_KEY;
+    if (!key) return;
+    if (!remove) return void (await workos(key, "POST", MEMBERSHIPS, { user_id: userId, organization_id: organisation }));
+    const held = await workos(key, "GET", `${MEMBERSHIPS}?user_id=${encodeURIComponent(userId)}&organization_id=${encodeURIComponent(organisation)}`);
+    for (const membership of held?.data ?? []) await workos(key, "DELETE", `${MEMBERSHIPS}/${membership.id}`);
+  },
+});
+
+/** The signed-in treasurer's groups, owned or shared, each with its batches. */
 export const mine = query({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
-    const orgs = await ctx.db.query("orgs").withIndex("by_owner", (q) => q.eq("ownerSubject", identity.subject)).take(MAX_ROWS);
-    return Promise.all(orgs.map(async (org) => ({
-      ...org,
+    const [owned, seats] = await Promise.all([
+      ctx.db.query("orgs").withIndex("by_owner", (q) => q.eq("ownerSubject", identity.subject)).take(MAX_ROWS),
+      ctx.db.query("treasurers").withIndex("by_subject", (q) => q.eq("subject", identity.subject)).take(MAX_ROWS),
+    ]);
+    const shared = await Promise.all(seats.map((s) => ctx.db.get("orgs", s.orgId)));
+    const groups = [...owned.map((org) => ({ org, owner: true })), ...shared.flatMap((org) => (org ? [{ org, owner: false }] : []))];
+    return Promise.all(groups.map(async ({ org, owner }) => ({
+      ...org, owner,
       batches: await ctx.db.query("batches").withIndex("by_org", (q) => q.eq("orgId", org._id)).order("desc").take(MAX_ROWS),
     })));
   },
@@ -90,7 +141,7 @@ function checkSheetIdle(org: Doc<"orgs">) {
 export const beginSheetCreation = internalMutation({
   args: { orgId: v.id("orgs") },
   handler: async (ctx, { orgId }) => {
-    const org = await requireOrg(ctx, orgId);
+    const org = await requireOrg(ctx, orgId, true);
     if (!org.sheetConnected) throw new ConvexError("Connect Google first.");
     if (org.sheetId) return { existing: org.sheetId } as const;
     checkSheetIdle(org);
@@ -103,7 +154,7 @@ export const beginSheetCreation = internalMutation({
 export const finishSheetCreation = internalMutation({
   args: { orgId: v.id("orgs"), startedAt: v.number(), sheetId: v.optional(v.string()) },
   handler: async (ctx, { orgId, startedAt, sheetId }) => {
-    const org = await requireOrg(ctx, orgId);
+    const org = await requireOrg(ctx, orgId, true);
     if (org.sheetCreationStartedAt !== startedAt || org.sheetId) return org.sheetId;
     await ctx.db.patch("orgs", orgId, { sheetId, sheetCreationStartedAt: undefined });
     return sheetId;
@@ -114,34 +165,11 @@ export const finishSheetCreation = internalMutation({
 export const setSheet = mutation({
   args: { orgId: v.id("orgs"), sheetUrl: v.string() },
   handler: async (ctx, args) => {
-    const org = await requireOrg(ctx, args.orgId);
+    const org = await requireOrg(ctx, args.orgId, true);
     checkSheetIdle(org);
     const id = /\/d\/([a-zA-Z0-9_-]{20,})/.exec(args.sheetUrl)?.[1] ?? (/^[a-zA-Z0-9_-]{20,}$/.test(args.sheetUrl.trim()) ? args.sheetUrl.trim() : null);
     if (!id) throw new ConvexError("Paste the full link to a Google Sheet.");
     await ctx.db.patch("orgs", org._id, { sheetId: id, sheetCreationStartedAt: undefined });
-  },
-});
-
-/** Create the matching WorkOS organisation and make the treasurer its admin. */
-export const provision = internalAction({
-  args: { orgId: v.id("orgs"), name: v.string(), userId: v.string() },
-  handler: async (ctx, args) => {
-    const key = env.WORKOS_API_KEY;
-    if (!key) return;
-    const call = async (path: string, body: unknown) => {
-      const res = await fetch("https://api.workos.com" + path, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `${args.orgId}:${path}` },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`WorkOS ${path} ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      return (await res.json()) as { id: string };
-    };
-    const organisation = await call("/organizations", { name: args.name, external_id: args.orgId });
-    await call("/user_management/organization_memberships", {
-      user_id: args.userId, organization_id: organisation.id, role_slug: "admin",
-    });
-    await ctx.runMutation(internal.orgs.linked, { orgId: args.orgId, workosOrgId: organisation.id });
   },
 });
 
@@ -159,9 +187,9 @@ export const linked = internalMutation({
 export const get = query({
   args: { orgId: v.id("orgs") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
     const org = await ctx.db.get("orgs", args.orgId);
-    return identity && org && org.ownerSubject === identity.subject ? org : null;
+    const who = await seat(ctx, org);
+    return org && who ? { ...org, owner: who.owner } : null;
   },
 });
 

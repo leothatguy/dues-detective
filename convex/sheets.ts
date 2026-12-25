@@ -109,7 +109,7 @@ export const connect = action({
   args: { orgId: v.id("orgs") },
   handler: async (ctx, { orgId }): Promise<string> => {
     const org = await ctx.runQuery(api.orgs.get, { orgId });
-    if (!org) throw new ConvexError("Sign in as this group's treasurer first.");
+    if (!org?.owner) throw new ConvexError("Only the group's owner can connect Google.");
     if (!env.COMPOSIO_API_KEY) throw new ConvexError("Google Sheets is not switched on for this site yet.");
     const request = await composio().toolkits.authorize(orgId, TOOLKIT);
     if (!request.redirectUrl) throw new ConvexError("Google sign-in could not be started.");
@@ -122,7 +122,7 @@ export const confirm = action({
   args: { orgId: v.id("orgs") },
   handler: async (ctx, { orgId }): Promise<boolean> => {
     const org = await ctx.runQuery(api.orgs.get, { orgId });
-    if (!org || !env.COMPOSIO_API_KEY) return false;
+    if (!org?.owner || !env.COMPOSIO_API_KEY) return false;
     const accounts = await composio().connectedAccounts.list({ userIds: [orgId], toolkitSlugs: [TOOLKIT], statuses: ["ACTIVE"] });
     const connected = accounts.items.length > 0;
     await ctx.runMutation(internal.orgs.linked, { orgId, sheetConnected: connected });

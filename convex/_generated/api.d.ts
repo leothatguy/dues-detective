@@ -18,6 +18,7 @@ import type * as orgs from "../orgs.js";
 import type * as reports from "../reports.js";
 import type * as sheets from "../sheets.js";
 import type * as solve from "../solve.js";
+import type * as team from "../team.js";
 import type * as transferRequests from "../transferRequests.js";
 
 import type {
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   reports: typeof reports;
   sheets: typeof sheets;
   solve: typeof solve;
+  team: typeof team;
   transferRequests: typeof transferRequests;
 }>;
 
