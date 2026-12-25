@@ -13,14 +13,14 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-25T01:10:12Z
+- **Last updated:** 2026-12-25T11:12:22Z
 
 ## Partner evidence
 
 - **Convex:** A mutation saves the treasurer's decision and recalculates the affected labels together. Live queries update the board and group totals. Workflow schedules the independent check, and a batch version prevents a late result overwriting a later correction. Rate Limiter protects external calls. Static Hosting serves the app and walkthrough (`convex/schema.ts`, `convex/convex.config.ts`, `convex/answers.ts`, `convex/solve.ts`, `convex/orgs.ts`, `convex/crons.ts`)
 - **WorkOS:** AuthKit signs treasurers in. Group creation provisions a WorkOS organisation and admin membership. Tested the signed-in path with a test account on December 23. The fictional demo needs no account (`convex/auth.config.ts`, `convex/orgs.ts`, `src/lib/session.tsx`)
 - **Daytona:** Google OR-Tools CP-SAT independently checks competing allocations in a sandbox. It receives indexed choices without names, amounts or bank references. The December 25 production demo returned 34 checks in agreement (`convex/daytona.ts`, `convex/matching.ts`, `convex/solve.ts`)
-- **Composio:** A treasurer can create or link a spreadsheet. New reports write a frozen set of rows to a new tab. Verified a live demo tab on December 23 and exercised file creation with simulated responses (`convex/sheets.ts`, `convex/reports.ts`, `tests/sheets.test.ts`)
+- **Composio:** A treasurer can create or link a spreadsheet. New reports write a frozen set of rows to a new tab. Verified live demo tabs on December 23 and 25. File creation was tested with simulated responses (`convex/sheets.ts`, `convex/reports.ts`, `tests/sheets.test.ts`)
 - **Sentry:** Browser errors, action timings and alerts on solver disagreements. The browser disables user information and URL query parameters in its collection settings (`convex/monitoring.ts`, `src/main.tsx`)
 
 ## Try the decision
@@ -35,8 +35,8 @@ The club and its 63 members are fictional.
 2. Choose **Back to matches** and **Read sample reply**. Select Mill Road.
    **Review** previews the effect. **Confirm** saves the answer.
 3. The number of transfers needing a question falls from four to zero.
-   The decision also resolves LEO, NOVAK and MAYA. Try **Undo** and compare
-   the other outcome.
+   The decision also resolves LEO, NOVAK and MAYA. Open Diego’s reminder
+   draft, close it, then try **Undo** and compare the other outcome.
 4. Priya's short payment is a separate issue. With full payment required,
    her 40.00 transfer stays under review and no reminder is offered.
 
@@ -297,3 +297,27 @@ The production check showed 3.0 seconds. Confirming Mill Road placed all
 four linked transfers. Verified Diego's 70.00 draft, Priya's report preview,
 undo and video seeking. No message was sent and no live report was written
 during these runs. The signed-in Google Drive flow was not repeated.
+
+### 2026-12-25 - e6ae14d
+
+Moved the walkthrough beside the demo button. The sample reply now tells
+the visitor how to choose a household. On phones the collapsed batch details
+show the independent check for the current version. A saved answer offers
+drafts for members whose status changed and whose balances are clear.
+
+Signed in through WorkOS and created a club using fictional data. October
+collected 155.00 of 190.00. Reused the member list in November and collected
+105.00 of 190.00. Saved both reports, checked drafts and verified that one
+member's history showed 35.00 outstanding in October and paid in November.
+
+Ran lint, type checks, the production build and all 89 tests including the
+OR-Tools comparison. Checked layouts from 320 to 1920 pixels. Published
+the frontend to development, checked the hosted demo and then published to
+production. Both deployments agreed on 34 independent checks. The production
+run took 2.4 seconds. Tested both households and undo. No messages were sent.
+
+Composio wrote a report to the shared demo spreadsheet. Opened the new tab
+with viewer access. Downloaded the saved CSV after undo and verified all 63
+rows were still present. Diego owed 70.00 and Priya remained the only member
+under review. The test club reached Google sign-in without completing consent,
+so creation of a new spreadsheet in a treasurer's Drive remains unverified.

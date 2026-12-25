@@ -25,12 +25,14 @@ The demo gives you a private copy of a fictional club with 63 members and
 2. Open **Read sample reply**. Choose **Garcia (Mill Road)** and press
    **Review** for a preview. **Confirm** saves it.
 3. Watch the number of transfers needing a question fall from **4 to 0**.
-   The answer also places LEO, NOVAK and MAYA. **Undo** lets you try the other
-   household.
+   The answer also places LEO, NOVAK and MAYA. Open **Draft reminder** under
+   Diego Garcia to see his 70.00 balance. Close it and press **Undo**. Try Elm
+   Street to see separate 35.00 drafts for Sofia and Mateo instead.
 4. Check **Report**. Priya's separate 40.00 transfer falls short of her
    70.00 dues. Her status stays undecided and she has no reminder draft.
 
-On a phone, open **Batch details** to see the independent check and assumptions.
+On a phone, the check status appears beside **Batch details**. Open it for
+the independent solver’s explanation and the assumptions behind each match.
 
 ## Work through a dues period
 
@@ -177,7 +179,8 @@ npm test
   of each label on 400 random batches, in both of its modes.
 - `tests/demo.test.ts` pins the demo story.
 - `tests/confirmation.test.ts` checks match previews, the demo reply, note history and undo.
-- `tests/reportSafety.test.ts` verifies disputed checks, short transfers and frozen reports.
+- `tests/reportSafety.test.ts` checks the reminder recipients for each family,
+  stale and disputed checks, short transfers and frozen reports.
 - `tests/payerQuestion.test.ts` checks what goes into payer questions.
 - `tests/memberList.test.ts` checks that copied lists remain independent.
 - `tests/collections.test.ts` checks access, history, balances and reminders,
