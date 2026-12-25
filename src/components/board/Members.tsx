@@ -1,8 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { money, plural } from "../../lib/format";
-import { reminderMessage } from "../../lib/reminders";
-import { Button } from "../ui";
-import { MessageDraft } from "./MessageDraft";
+import { Reminder } from "./Reminder";
 import { MEMBER } from "../../lib/labels";
 import { Pills } from "./Controls";
 import { type MemberRow, useBoard } from "./context";
@@ -82,24 +80,5 @@ export function Members() {
         </ul>
       )}
     </section>
-  );
-}
-
-function Reminder({ member, balance }: { member: MemberRow; balance: number }) {
-  const { data, busy } = useBoard();
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLDivElement>(null);
-  return (
-    <>
-      <div ref={trigger} className="col-span-full flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium text-brick"><span className="num">{money(balance)}</span> outstanding</span>
-        <Button size="sm" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>Draft reminder</Button>
-      </div>
-      {open && !busy && (
-        <MessageDraft title={`Reminder for ${member.name}`}
-          message={reminderMessage(data.orgName, data.batch.period, member.name, member.due, balance)}
-          onClose={() => { setOpen(false); trigger.current?.querySelector("button")?.focus(); }} />
-      )}
-    </>
   );
 }
