@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { reportSnapshot } from "../../shared/collections";
+import { BatchUpdates } from "../components/board/BatchUpdates";
 import { Activity } from "../components/board/Activity";
 import { Board, useBoard, type BoardContext, type BoardData } from "../components/board/context";
 import { Tabs } from "../components/board/Controls";
@@ -71,7 +72,6 @@ export function BoardPage({ batchId, token, onRestart, data }: {
   const [filter, setFilter] = useState<Exception>();
   const [details, setDetails] = useState(false);
   const [pending, setPending] = useState(false);
-  const [previous, setPrevious] = useState<BoardData>();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const writing = useRef(false);
@@ -97,9 +97,7 @@ export function BoardPage({ batchId, token, onRestart, data }: {
     if (!data || !statement) return null;
     const run = (work: () => Promise<number>, undo = false) => withWrite(async () => {
       try {
-        const version = await work();
-        // Only compare consecutive live versions, never infer a change from an older snapshot.
-        setPrevious(!undo && version === data.batch.version + 1 ? data : undefined);
+        await work();
         setMessage(undo ? "Answer undone. The batch has been checked again." : "Answer saved.");
         if (panel.current?.dataset.view === "review") {
           panel.current.focus({ preventScroll: true });
@@ -162,7 +160,11 @@ export function BoardPage({ batchId, token, onRestart, data }: {
             {data.isDemo && <span className="hidden sm:inline">Fictional club · Private copy</span>}
           </div>
           <h1>{batch.name || data.orgName}</h1>
-          <div className="board-actions">
+          <div className={data.isDemo ? "board-actions" : "board-actions period-actions"}>
+            {!data.isDemo && <BatchUpdates saved={(message) => {
+              changeView("review");
+              setMessage(message);
+            }} />}
             {onRestart && <Button size="sm" disabled={pending} onClick={() => {
               if ((!data.answers.length && !data.reports.length) || window.confirm("Start over with a fresh demo? This replaces your demo answers and reports.")) onRestart();
             }}>Start over</Button>}
@@ -175,7 +177,7 @@ export function BoardPage({ batchId, token, onRestart, data }: {
             { id: "transfers", label: "Transfers", count: transfers.length },
             { id: "members", label: "Members", count: members.length },
             { id: "ledgers", label: "Two ledgers" },
-            { id: "report", label: "Report", count: data.reports.length || undefined },
+            { id: "report", label: "Report", count: data.reports.length < 10 ? data.reports.length || undefined : undefined },
             { id: "activity", label: "Activity", count: data.answers.length || undefined },
           ]} />
         </div>
@@ -191,7 +193,7 @@ export function BoardPage({ batchId, token, onRestart, data }: {
         <div className="board-layout">
           <div ref={panel} id="batch-panel" role="tabpanel" tabIndex={-1} aria-labelledby={`tab-${tab}`} data-view={tab}>
             <div role="status" className={tab === "review" && message === "Answer saved." ? "sr-only" : "text-sm font-medium text-pine empty:hidden mb-3"}>{message}</div>
-            {tab === "review" && <Review previous={previous} disputed={disputed} changeView={changeView} />}
+            {tab === "review" && <Review disputed={disputed} changeView={changeView} />}
             {tab === "transfers" && <Transfers initialFilter={filter} />}
             {tab === "members" && <Members />}
             {tab === "ledgers" && <Ledgers />}
@@ -208,8 +210,7 @@ export function BoardPage({ batchId, token, onRestart, data }: {
   );
 }
 
-function Review({ previous, disputed, changeView }: {
-  previous?: BoardData;
+function Review({ disputed, changeView }: {
   disputed: boolean;
   changeView: (next: Tab, filter?: Exception) => void;
 }) {
@@ -226,14 +227,15 @@ function Review({ previous, disputed, changeView }: {
 
   return (
     <div className="space-y-5">
-      <LatestAnswer previous={previous} />
+      <LatestAnswer />
       {options.length > 0 && <Question key={key} options={options} />}
       {showSummary && (
         <section className="review-end">
           <div>
-            <h2>{incomplete ? "Some matches still need review" : "Nothing left to ask"}</h2>
-            <p className="mt-1 text-sm text-soft">{incomplete
-              ? "Check the transfers and assumptions before relying on these results."
+            <h2>{!transfers.length ? "Ready for the first payment" : incomplete ? "Some matches still need review" : "Nothing left to ask"}</h2>
+            <p className="mt-1 text-sm text-soft">{!transfers.length
+              ? "Choose Add payment when money comes in. You can also add members during this period."
+              : incomplete ? "Check the transfers and assumptions before relying on these results."
               : "You can save a report of the current member statuses."}</p>
           </div>
           {incomplete && <Button onClick={() => changeView("transfers")}>Review transfers</Button>}
@@ -241,6 +243,13 @@ function Review({ previous, disputed, changeView }: {
       )}
       {exceptions.length > 0 && <Exceptions rows={exceptions} onInspect={(label) => changeView("transfers", label)} />}
       {!options.length && <Button onClick={() => changeView("report")}>View report</Button>}
+      {batch.demoSessionId && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-rule py-5">
+          <div><h3 className="font-semibold">What if three more people pay later?</h3>
+            <p className="text-sm text-soft">Try a seven-person family without changing this demo.</p></div>
+          <Button onClick={() => go("/challenge")}>Try the challenge</Button>
+        </div>
+      )}
     </div>
   );
 }

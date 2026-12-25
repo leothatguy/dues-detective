@@ -161,11 +161,6 @@
   overflow-wrap: anywhere;
 }
 .answer-reminders .kicker { color: var(--color-soft); }
-.placed-list { font-size: .875rem; margin-top: .875rem; }
-.placed-list summary { padding-block: .375rem; font-weight: 600; }
-.placed-list li { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .5rem 0; }
-.placed-list li + li { border-top: 1px dashed var(--color-rule); }
-.placed-list .num { font-size: .8125rem; color: var(--color-action); }
 #batch-panel { container: batch / inline-size; }
 @container batch (width < 27rem) {
   .stub-caption { font-size: .6875rem; }
@@ -184,4 +179,15 @@
   .saved-match { padding: .75rem 12px; }
   .saved-match > h3 { font-size: 1.25rem; }
   .answer-delta, .sample-clue { padding: .5rem; }
+}
+
+.board-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.board-heading:has(.period-actions) h1 { overflow-wrap: anywhere; min-width: 0; }
+@container board (width < 52rem) {
+  .board-actions.period-actions { grid-area: auto / 1 / auto / -1; padding-top: .5rem; }
+  .period-actions button { min-height: 42px; }
+}
+@container board (width < 25rem) {
+  .period-actions .control { padding-inline: .55rem; font-size: .8125rem; }
+  .period-actions .control-danger { border-color: transparent; background: transparent; }
 }

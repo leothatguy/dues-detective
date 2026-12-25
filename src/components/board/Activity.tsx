@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { money, shortDate } from "../../lib/format";
+import { DecisionRecord } from "./DecisionRecord";
 import { Button } from "../ui";
 import { type BoardData, useBoard, who } from "./context";
 
@@ -72,6 +73,7 @@ function Entry({ answer }: { answer: BoardData["answers"][number] }) {
           </p>
         </div>
         {answer.note && <p className="mt-2 border-l-2 border-rule-strong pl-3 text-sm whitespace-pre-wrap text-soft">{answer.note}</p>}
+        <DecisionRecord answer={answer} history />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 text-[0.8125rem] text-soft">
           <p>
             {answer.byName} · <time dateTime={new Date(answer._creationTime).toISOString()}>{recordedAt.format(answer._creationTime)}</time>

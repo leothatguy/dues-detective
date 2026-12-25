@@ -20,7 +20,7 @@ export function Side() {
           </svg>
         </summary>
         <ul className="list-disc space-y-2 pb-4 pl-4 text-[0.8125rem] leading-relaxed text-soft marker:text-cobalt">
-          <li>Each member can be paid at most once per period.</li>
+          <li>Each person’s dues count once per period. Confirm each instalment for that person to combine payments.</li>
           <li>One payment can cover several members of one household.</li>
           <li>The reference helps identify members. A sender might be paying for someone else.</li>
           <li>Members are marked paid only when every valid match agrees.</li>

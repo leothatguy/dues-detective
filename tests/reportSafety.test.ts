@@ -99,13 +99,17 @@ describe("report safety", () => {
       ...args, transferId: question.transferId, kind: "confirm", memberIds: family.memberIds,
     });
     const resolved = await read();
-    const answer = createElement(LatestAnswer, { previous });
+    const answer = createElement(LatestAnswer);
     const html = preview(resolved, answer);
     expect(html).toContain("4 transfers placed");
     expect(html.match(/aria-label="Draft reminder for /g)).toHaveLength(people.length);
     for (const name of people) expect(html).toContain(`Draft reminder for ${name}`);
     expect(html.split(`>${balance}</span> outstanding`)).toHaveLength(people.length + 1);
-    expect(preview(resolved, createElement(LatestAnswer, { previous: resolved }))).not.toContain("Draft reminder");
+    expect(preview(await read(), answer)).toEqual(html);
+    const old = { ...resolved, answers: resolved.answers.map((row) => ({ ...row, explanation: undefined })) };
+    expect(preview(old, answer)).not.toContain("Draft reminder");
+    const stale = { ...resolved, batch: { ...resolved.batch, version: resolved.batch.version + 1 } };
+    expect(preview(stale, answer)).not.toContain("Draft reminder");
     expect(preview({ ...resolved, batch: { ...resolved.batch, complete: false } }, answer)).not.toContain("Draft reminder");
     await t.run((ctx) => ctx.db.insert("solverRuns", {
       batchId: args.batchId, batchVersion: resolved.batch.version, status: "disagreed",
