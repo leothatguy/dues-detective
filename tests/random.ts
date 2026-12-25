@@ -58,3 +58,12 @@ export function randomBatch(seed: number) {
   if (r() < 0.3) answers.push({ kind: "ruleOut", transferId: pick(transfers).id, memberId: pick(members).id });
   return { members, transfers, assumptions, answers };
 }
+
+/** The same batches with amounts a bank fee or a rounding might produce, and a difference of 1.00 allowed. */
+export function nearBatch(seed: number) {
+  const batch = randomBatch(seed);
+  const r = rng(seed + 7919);
+  const shifts = [-150, -100, -50, -1, 1, 50, 100, 150];
+  const transfers = batch.transfers.map((t) => (r() < 0.45 ? { ...t, amount: t.amount - shifts[Math.floor(r() * shifts.length)] } : t));
+  return { ...batch, transfers, assumptions: { ...batch.assumptions, tolerance: 100 } };
+}

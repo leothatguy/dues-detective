@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { solve, type Member, type Solution } from "../convex/matching";
-import { randomBatch } from "./random";
+import { nearBatch, randomBatch } from "./random";
 
 /** Labels by definition: try every combination of options and keep the valid ones. */
 function bruteForce(members: Member[], sol: Solution) {
@@ -46,8 +46,7 @@ function bruteForce(members: Member[], sol: Solution) {
   return { rows, valid, seen, possible, matters };
 }
 
-function check(seed: number, enumerationCap: number | undefined) {
-  const batch = randomBatch(seed);
+function check(seed: number, enumerationCap: number | undefined, batch = randomBatch(seed)) {
   const sol = solve({ ...batch, enumerationCap });
   const { rows, valid, seen, possible, matters } = bruteForce(batch.members, sol);
   const inPlay = new Set(rows.flatMap((t) => t.options.flatMap((o) => o.memberIds)));
@@ -138,6 +137,113 @@ describe("matching engine against brute force", () => {
     for (const label of ["placed", "doesNotMatter", "needsQuestion", "notDues", "fitsNoOne", "conflict", "member:depends", "member:partPaid"]) {
       expect(tally[label] ?? 0, label).toBeGreaterThan(5);
     }
+  });
+});
+
+describe("an allowed difference between the amount and the dues", () => {
+  const dues = (members: Member[], ids: string[]) => ids.reduce((sum, id) => sum + members.find((m) => m.id === id)!.due, 0);
+
+  it("gives the same labels as checking every matching, on 400 random batches, listed and proved", () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      check(seed, undefined, nearBatch(seed));
+      check(seed, 0, nearBatch(seed));
+    }
+  });
+
+  it("only offers a near match when nothing fits exactly, and never changes a transfer that does", () => {
+    let near = 0, placed = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const batch = nearBatch(seed);
+      const strict = solve({ ...batch, assumptions: { ...batch.assumptions, tolerance: undefined } });
+      const loose = solve(batch);
+      const answered = new Set(batch.answers.map((a) => a.transferId));
+      batch.transfers.forEach((t, i) => {
+        const before = strict.transfers[i].options, after = loose.transfers[i].options;
+        const whole = (o: (typeof after)[number]) => o.memberIds.length > 0 && !o.part;
+        const relies = after.some((o) => o.near !== undefined);
+        for (const o of after.filter(whole)) {
+          const short = dues(batch.members, o.memberIds) - t.amount;
+          expect(Math.abs(short), `seed ${seed} ${t.id}`).toBeLessThanOrEqual(100);
+          expect(o.near, `seed ${seed} ${t.id}`).toBe(short || undefined);
+        }
+        // A part payment is one that falls short by more than the difference in use.
+        for (const o of after.filter((x) => x.part)) expect(dues(batch.members, o.memberIds) - t.amount).toBeGreaterThan(relies ? 100 : 0);
+        if (before.some(whole)) {
+          // Whether an option is still possible may change with the other transfers. The list may not.
+          const listed = (options: typeof after) => options.map(({ memberIds, part }) => ({ memberIds, part }));
+          expect(listed(after), `seed ${seed} ${t.id}`).toEqual(listed(before));
+          expect(relies).toBe(false);
+        }
+        if (relies) near++;
+        if (relies && loose.transfers[i].label === "placed") placed++;
+
+        // With a blank reference the options are, by definition, every household
+        // subset within the difference. Rebuild that list without the engine.
+        if (t.reference !== "" || answered.has(t.id)) return;
+        const homes = new Map<string, Member[]>();
+        batch.members.forEach((m, k) => homes.set(m.household || "solo" + k, [...homes.get(m.household || "solo" + k) ?? [], m]));
+        const fits = (slack: number) => [...homes.values()].flatMap((home) =>
+          Array.from({ length: (1 << home.length) - 1 }, (_, mask) => home.filter((_, b) => (mask + 1) & (1 << b)))
+            .filter((set) => Math.abs(set.reduce((sum, m) => sum + m.due, 0) - t.amount) <= slack)
+            .map((set) => set.map((m) => m.id).sort().join("+")));
+        const want = fits(0).length ? fits(0) : fits(100);
+        expect(after.filter(whole).map((o) => [...o.memberIds].sort().join("+")).sort(), `seed ${seed} ${t.id}`).toEqual(want.sort());
+      });
+    }
+    expect(near).toBeGreaterThan(40);
+    expect(placed).toBeGreaterThan(10);
+  });
+
+  const club: Member[] = [
+    { id: "a", code: "M1", name: "Ada Obi", household: "Obi", due: 3500 },
+    { id: "b", code: "M2", name: "Ben Obi", household: "Obi", due: 3500 },
+    { id: "c", code: "M3", name: "Cy Vale", household: "", due: 3600 },
+  ];
+  const pay = (reference: string, amount: number, id = "x") => ({ id, date: "2026-03-01", amount, sender: "", reference });
+  const allow = (tolerance?: number) => ({ everyTransferIsDues: true, paidInFull: true, tolerance });
+
+  it("counts a payment short by a bank fee as paid, and says so", () => {
+    const strict = solve({ members: club, transfers: [pay("ADA OBI", 3450)], assumptions: allow() });
+    expect(strict.transfers[0].label).toBe("fitsNoOne");
+    const sol = solve({ members: club, transfers: [pay("ADA OBI", 3450)], assumptions: allow(50) });
+    expect(sol.transfers[0]).toMatchObject({ label: "placed", options: [{ memberIds: ["a"], part: false, near: 50 }] });
+    expect(sol.transfers[0].why).toContain("34.50 is 0.50 under the 35.00 owed, inside the difference you allow.");
+    expect(sol.members[0].label).toBe("paid");
+    const over = solve({ members: club, transfers: [pay("ADA OBI", 3549)], assumptions: allow(50) });
+    expect(over.transfers[0]).toMatchObject({ label: "placed", options: [{ near: -49 }] });
+    expect(over.transfers[0].why).toContain("0.49 over");
+    const tooFar = solve({ members: club, transfers: [pay("ADA OBI", 3449)], assumptions: allow(50) });
+    expect(tooFar.transfers[0].label).toBe("fitsNoOne");
+    expect(tooFar.transfers[0].why).toContain("not 34.49");
+    expect(solve({ members: club, transfers: [pay("", 3300)], assumptions: allow(50) }).transfers[0].why).toContain("within 0.50 of 33.00");
+  });
+
+  it("keeps the exact match when another member is only close", () => {
+    const sol = solve({ members: club, transfers: [pay("", 3600)], assumptions: allow(100) });
+    expect(sol.transfers[0].options).toEqual([{ memberIds: ["c"], part: false, possible: true }]);
+    // 35.50 fits nobody exactly, so both dues within 1.00 are offered and a person decides.
+    const close = solve({ members: club, transfers: [pay("", 3550)], assumptions: allow(100) });
+    expect(close.transfers[0].label).toBe("needsQuestion");
+    expect(close.question?.options.map((o) => [o.memberIds.join(), o.near])).toEqual([["a", -50], ["b", -50], ["c", 50]]);
+    expect(close.transfers[0].why).toContain("Ada Obi (0.50 over)");
+  });
+
+  it("applies to a family payment, a confirmed match and a part payment", () => {
+    const family = solve({ members: club, transfers: [pay("OBI", 6940)], assumptions: allow(100) });
+    expect(family.transfers[0]).toMatchObject({ label: "placed", options: [{ memberIds: ["a", "b"], near: 60 }] });
+    const confirm = (amount: number, tolerance?: number) => solve({
+      members: club, transfers: [pay("", amount)], assumptions: allow(tolerance),
+      answers: [{ kind: "confirm", transferId: "x", memberIds: ["c"] }],
+    });
+    expect(confirm(3520, 100).members[2].label).toBe("paid");
+    expect(confirm(3520, 100).transfers[0].options[0]).toMatchObject({ part: false, near: 80 });
+    expect(confirm(3520).members[2].label).toBe("partPaid");
+    expect(confirm(3400, 100).members[2].label).toBe("partPaid");
+    // With part payments allowed, a shortfall inside the difference is still a full payment.
+    const loose = solve({ members: club, transfers: [pay("CY VALE", 3550)], assumptions: { ...allow(100), paidInFull: false } });
+    expect(loose.transfers[0].options).toEqual([{ memberIds: ["c"], part: false, possible: true, near: 50 }]);
+    const part = solve({ members: club, transfers: [pay("CY VALE", 2000)], assumptions: { ...allow(100), paidInFull: false } });
+    expect(part.transfers[0].options).toEqual([{ memberIds: ["c"], part: true, possible: true }]);
   });
 });
 

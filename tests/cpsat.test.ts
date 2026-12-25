@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { disagreements, solve, solverJobs, type SolveInput, type SolverJob, type SolverSaid } from "../convex/matching";
 import { demoMembers, demoTransfers } from "../shared/demoBatch";
-import { randomBatch } from "./random";
+import { nearBatch, randomBatch } from "./random";
 
 const python = process.env.ORTOOLS_PYTHON ?? "python3";
 const hasOrTools = (() => {
@@ -68,6 +68,14 @@ describe.skipIf(!hasOrTools)("CP-SAT agrees with the engine", () => {
     const packed = Array.from({ length: 400 }, (_, seed) => solverJobs(solve({ ...randomBatch(seed + 1), enumerationCap: 0 }))).flat();
     const said = cpsat(packed.map((p) => p.job));
     expect(disagreements(packed.map((p) => p.job), said.groups)).toEqual([]);
+  }, 120_000);
+
+  it("on 400 random batches where amounts may differ from the dues by an allowed amount", () => {
+    const packed = Array.from({ length: 400 }, (_, seed) => engineSpread(nearBatch(seed + 1))).flat();
+    expect(packed.length).toBeGreaterThan(150);
+    const said = cpsat(packed.map((p) => p.job));
+    expect(disagreements(packed.map((p) => p.job), said.groups)).toEqual([]);
+    packed.forEach((p, i) => { if (p.group.ledgers !== null && !p.group.conflict) expect(p.spread).toBe(said.groups[i].differ); });
   }, 120_000);
 
   it("flags a wrong label, so agreement means something", () => {
