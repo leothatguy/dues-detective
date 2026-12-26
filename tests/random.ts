@@ -67,3 +67,62 @@ export function nearBatch(seed: number) {
   const transfers = batch.transfers.map((t) => (r() < 0.45 ? { ...t, amount: t.amount - shifts[Math.floor(r() * shifts.length)] } : t));
   return { ...batch, transfers, assumptions: { ...batch.assumptions, tolerance: 100 } };
 }
+
+const CLUB_FIRST = ["Ada", "Tobi", "Sade", "Kemi", "Chidi", "Bola", "Maya", "Leo", "Sofia", "Mateo", "Diego", "Priya",
+  "Omar", "Lena", "Noah", "Ife", "Zara", "Hugo", "Mina", "Kofi", "Ruth", "Sam", "Tola", "Uche"];
+const CLUB_LAST = ["Okafor", "Bello", "Eze", "Mensah", "Garcia", "Novak", "Khan", "Silva", "Adams", "Musa", "Reyes", "Cole"];
+
+/**
+ * A made-up club with the truth attached: which members each transfer really
+ * paid for. Built to be confusing on purpose. Eight to 21 households draw their
+ * surname from a short list, so several families share one, and most references
+ * are a surname, a first name or nothing at all. Nobody is paid for twice, each
+ * transfer covers members of one household and every amount is exact, so the
+ * truth is always one of the valid ledgers.
+ */
+export function clubWithTruth(seed: number) {
+  const r = rng(seed);
+  const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
+  const members: Member[] = [];
+  const households = 8 + Math.floor(r() * 14);
+  const surnames = CLUB_LAST.slice(0, 4 + Math.floor(r() * 8));
+  const homes: Member[][] = [];
+  for (let h = 0; h < households; h++) {
+    const last = pick(surnames);
+    const size = 1 + Math.floor(r() * 4);
+    const used = new Set<string>();
+    const home: Member[] = [];
+    for (let k = 0; k < size; k++) {
+      let first = pick(CLUB_FIRST);
+      while (used.has(first)) first = pick(CLUB_FIRST);
+      used.add(first);
+      const m = { id: "m" + members.length, code: "C" + (100 + members.length), name: `${first} ${last}`, household: "H" + h, due: r() < 0.35 ? 7000 : 3500 };
+      members.push(m);
+      home.push(m);
+    }
+    homes.push(home);
+  }
+  const transfers: Transfer[] = [];
+  const truth = new Map<string, string[]>();
+  for (const home of homes) {
+    if (r() < 0.25) continue; // this household has not paid yet
+    const left = [...home];
+    while (left.length) {
+      if (r() < 0.2) { left.shift(); continue; } // this person has not paid
+      const n = left.length > 1 && r() < 0.55 ? 1 + Math.floor(r() * left.length) : 1;
+      const covered = left.splice(0, n);
+      const [first, last] = covered[0].name.split(" ");
+      const style = r();
+      const reference = covered.length > 1
+        ? (style < 0.75 ? last.toUpperCase() : style < 0.9 ? "DUES" : "")
+        : (style < 0.12 ? covered[0].code : style < 0.3 ? covered[0].name.toUpperCase() : style < 0.7 ? last.toUpperCase() : style < 0.88 ? first.toUpperCase() : "");
+      const id = "t" + transfers.length;
+      transfers.push({
+        id, date: `2026-11-${String(1 + Math.floor(r() * 27)).padStart(2, "0")}`,
+        amount: covered.reduce((s, x) => s + x.due, 0), sender: "", reference,
+      });
+      truth.set(id, covered.map((x) => x.id));
+    }
+  }
+  return { members, transfers, truth };
+}
