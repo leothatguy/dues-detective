@@ -382,4 +382,22 @@ describe("worked examples", () => {
     expect(sol.transfers.every((t) => t.label === "needsQuestion")).toBe(true);
     expect(sol.members.every((m) => m.label === "depends")).toBe(true);
   });
+
+  it("does not ask again about an answered transfer when the search runs out of budget", () => {
+    const many: Member[] = Array.from({ length: 24 }, (_, i) => ({ id: "m" + i, code: "Z" + i, name: `Person${i} Family${i}`, household: "", due: 7000 }));
+    const blanks: Transfer[] = Array.from({ length: 14 }, (_, i) => ({ id: "t" + i, date: "2026-03-10", amount: 7000, sender: "", reference: "" }));
+    const first = { kind: "confirm" as const, transferId: "t0", memberIds: ["m0"] };
+    const sol = solve({ members: many, transfers: blanks, assumptions: on, answers: [first], nodeBudget: 0 });
+    // Nothing could be proved, so nothing is claimed, the answered transfer included.
+    expect(sol.stats.complete).toBe(false);
+    expect(sol.transfers.every((t) => t.label === "needsQuestion")).toBe(true);
+    // The next question is a real one: another transfer, with more than one answer.
+    expect(sol.question?.transferId).toBe("t1");
+    expect(sol.questions.every((q) => q.options.length > 1)).toBe(true);
+
+    // With every transfer answered there is nothing left to ask, even unproved.
+    const all = blanks.map((t, i) => ({ kind: "confirm" as const, transferId: t.id, memberIds: ["m" + i] }));
+    const done = solve({ members: many, transfers: blanks, assumptions: on, answers: all, nodeBudget: 0 });
+    expect(done.question).toBeNull();
+  });
 });

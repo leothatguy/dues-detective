@@ -598,9 +598,12 @@ function pickQuestion(
 
   if (!r.all) {
     // Group too large to list: ask about the transfer with the fewest possible answers.
-    let best = asks[0];
+    // A transfer with one answer left has nothing to ask. Its match only awaits proof.
     const open = (k: number) => r.feasible[k].filter((f) => f !== 0).length;
-    for (const k of asks) if (open(k) < open(best) || (open(k) === open(best) && transfers[comp.t[k]].date < transfers[comp.t[best]].date)) best = k;
+    const real = asks.filter((k) => open(k) > 1);
+    if (!real.length) return null;
+    let best = real[0];
+    for (const k of real) if (open(k) < open(best) || (open(k) === open(best) && transfers[comp.t[k]].date < transfers[comp.t[best]].date)) best = k;
     return build(best, () => 0, false);
   }
 
