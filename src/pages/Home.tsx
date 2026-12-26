@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Opening } from "../components/Opening";
 import { Button, Mark } from "../components/ui";
+import { MEASURED, TOUR } from "../lib/demo";
 import { go } from "../lib/router";
 import { useWorkspaceLink } from "../lib/useWorkspaceLink";
 import "./Home.css";
@@ -71,6 +72,10 @@ function Example() {
         <Button kind="link" onClick={() => go("/challenge")}>
           Try the matching challenge <span aria-hidden="true">→</span>
         </Button>
+        <span className="mt-4">Does it ever guess a name? Not once across 1,000 made-up clubs.</span>
+        <Button kind="link" href={MEASURED} target="_blank" rel="noreferrer">
+          See how it was measured <span aria-hidden="true">↗</span>
+        </Button>
       </div>
     </section>
   );
@@ -138,6 +143,7 @@ function FileIllustration({ step }: { step: number }) {
 }
 
 const questions = [
+  ["How do I know a match is right?", <>A name is written only when it holds in <strong>every</strong> way the books can balance, and a second solver checks it again in a Daytona sandbox. We tested 1,000 made-up clubs where families share surnames. A first-match rule put 8,455 of 17,854 transfers on the wrong people. Dues Detective wrote no wrong name and asked about the rest.</>],
   ["What do the transfer labels mean?", <>A <strong>placed</strong> transfer covers the same members in every valid match. <strong>Does not matter</strong> means the transfer can move without changing who is paid. <strong>Needs a question</strong> means someone’s status depends on the answer. <strong>Fits no one</strong> means the amount has no match under the current rules.</>],
   ["What if someone paid part of their dues?", "For instalments, confirm each payment for the same individual. To find possible part payments in a bank export, turn off “Amounts are paid in full” under Matching settings. You can also tell Dues Detective if your account receives money for things other than dues."],
   ["Who can see the files I upload?", "Only you can open your groups. Remove account numbers before uploading. You can delete a dues period from More options. If you export a report to Google Sheets, that sheet’s sharing settings apply."],
@@ -171,6 +177,7 @@ export function Home() {
             <span className="flex items-center gap-2 font-bold"><Mark />Dues Detective</span>
             <span>Built for Build Break on Convex with Daytona, Composio, WorkOS and Sentry.</span>
             <a href="/watch.html">Watch the 49-second demo</a>
+            <a href={TOUR} target="_blank" rel="noreferrer">2-minute tour ↗</a>
             <a href="https://github.com/leothatguy/dues-detective" target="_blank" rel="noreferrer">Source on GitHub ↗</a>
           </div>
         </div>

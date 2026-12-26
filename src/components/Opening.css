@@ -91,6 +91,7 @@
   margin-top: .6rem;
   letter-spacing: -.01em;
 }
+.opening-watch { display: inline-flex; flex-wrap: wrap; gap: 0 1rem; }
 .opening-note a { display: inline-flex; align-items: center; gap: .25rem; color: var(--color-ice); }
 .opening-note a:hover { text-decoration: underline; text-underline-offset: .25em; }
 .opening-print { position: absolute; left: 44%; width: 64%; top: 0; height: 100%; pointer-events: none; }

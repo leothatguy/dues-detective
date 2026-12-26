@@ -1,6 +1,7 @@
 import { useState } from "react";
 import receipt from "../assets/receipt.webp";
 import phoneReceipt from "../assets/receipt-phone.webp";
+import { TOUR } from "../lib/demo";
 import { go } from "../lib/router";
 import { useWorkspaceLink } from "../lib/useWorkspaceLink";
 import { OpeningNavigation } from "./Navigation";
@@ -15,7 +16,7 @@ export function Opening() {
         <div className="opening-copy">
           <h1 id="opening-title">Who paid <span>for whom?</span></h1>
           <p className="opening-intro">
-            Your club received 105.00 marked GARCIA. Two families fit. Use one reply to match four transfers and see who still owes 70.00.
+            You collect money for a group. 105.00 arrives marked GARCIA and two families fit. One reply places four transfers and shows who still owes 70.00.
           </p>
           <div className="opening-actions">
             <button className="opening-primary" onClick={() => go("/demo")}>
@@ -32,12 +33,15 @@ export function Opening() {
           </div>
           <p className="opening-note">
             <span>Fictional club. No sign-in needed.</span>
-            <a href="/watch.html">
-              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 2.5 13 8l-9 5.5z" fill="currentColor" />
-              </svg>
-              Watch in 49 seconds
-            </a>
+            <span className="opening-watch">
+              <a href="/watch.html">
+                <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 2.5 13 8l-9 5.5z" fill="currentColor" />
+                </svg>
+                Watch in 49 seconds
+              </a>
+              <a href={TOUR} target="_blank" rel="noreferrer">2-minute tour <span aria-hidden="true">↗</span></a>
+            </span>
           </p>
         </div>
         <Receipt />
