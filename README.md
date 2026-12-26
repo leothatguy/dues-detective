@@ -1,19 +1,98 @@
 # Dues Detective
 
-[Try the live demo](https://kindhearted-bullfrog-31.convex.site/demo) · [Try the seven-person challenge](https://kindhearted-bullfrog-31.convex.site/challenge) · [Watch the 49-second walkthrough](https://kindhearted-bullfrog-31.convex.site/watch.html) · [Build log](hackathon.md)
+**Who paid for whom?** For anyone who collects money from a group.
 
-A club treasurer sees **GARCIA 105.00** on the bank statement. Two families
-owe that amount. After counting the other payments, the books still show
-70.00 outstanding whichever family made the transfer. **Who gets the reminder?**
+![A treasurer compares two families that both fit a 105.00 transfer marked GARCIA and confirms the one the payer named. Four linked transfers fall into place, Diego Garcia is left owing 70.00, and a second solver confirms the result.](docs/decision.gif)
+
+A transfer arrives marked **GARCIA 105.00**. Two families owe exactly that.
+Whichever one paid, the books still show 70.00 outstanding, so the totals
+cannot tell you **who gets the reminder**.
 
 | If the transfer covers | Dues that fit | Who still owes money |
 |---|---|---|
 | Mill Road | 35 + 35 + 35 | Diego Garcia owes 70.00 |
 | Elm Street | 70 + 35 | Sofia and Mateo Garcia each owe 35.00 |
 
-Dues Detective checks transfers together, shows the alternatives that
-change who paid and asks the treasurer for the missing evidence. It connects
-to no bank and moves no money.
+Dues Detective looks at every way the payments can balance. It writes down
+only the names that hold in all of them and asks you about the rest. It
+connects to no bank and moves no money.
+
+**[Try the live demo](https://kindhearted-bullfrog-31.convex.site/demo)** (no sign-in) · [Seven-person challenge](https://kindhearted-bullfrog-31.convex.site/challenge) · [49-second walkthrough](https://kindhearted-bullfrog-31.convex.site/watch.html) · [2-minute tour](https://drive.google.com/file/d/195mmEhojDc0FwN0VuhfA4VSL21akuj8n/view) · [Build log](hackathon.md)
+
+Built for [Build Break](https://buildbreak.sh) on [Convex](https://convex.dev),
+with [WorkOS](https://workos.com), [Daytona](https://www.daytona.io),
+[Composio](https://composio.dev) and [Sentry](https://sentry.io).
+
+## The short version
+
+- **It never guesses a name.** A transfer is placed only when the same
+  members receive it in every valid way to balance the books. Anything else
+  becomes a question for you.
+- **One answer can settle several payments.** In the demo, one reply about
+  GARCIA also places LEO, NOVAK and MAYA.
+- **A second solver checks the first.** Google OR-Tools CP-SAT re-proves every
+  label in a Daytona sandbox. It is sent option numbers only, never names,
+  amounts or references. If the two disagree, new reports and reminders stop.
+- **It was measured, not only demoed.** On 1,000 made-up clubs a first-match
+  rule put 8,455 of 17,854 transfers on the wrong people. Dues Detective wrote
+  no wrong name. [What that does and does not show](#measured-not-only-demoed).
+- **Every decision can be replayed.** Each reminder links to the answer
+  behind it, and an answer can be undone.
+- **Try it without an account.** The demo gives your browser a private copy
+  of a fictional club for 24 hours.
+
+**Jump to:** [Try it in a minute](#try-it-in-a-minute) · [How it works](#how-it-works) · [What each part of the stack does](#what-each-part-of-the-stack-does) · [Tests](#tests) · [Your members' data](#your-members-data) · [Limits](#limits)
+
+![The home page asks "Who paid for whom?" beside a ribbon of paper receipts. One receipt reads GARCIA 105.00, with the Mill Road family above it and the Elm Street family below.](docs/home.jpg)
+
+## Measured, not only demoed
+
+[`tests/measured.test.ts`](tests/measured.test.ts) builds made-up clubs with
+the truth attached: which members each transfer really paid for. Two ways of
+doing the books then run on the same transfers.
+
+- **A first-match rule** takes the transfers in date order and gives each one
+  to the first option the engine itself lists whose members are still unpaid.
+  It asks nobody.
+- **Dues Detective** runs with a treasurer who answers each question
+  truthfully, under the search budget the live backend uses.
+
+| 1,000 made-up clubs, 36,262 members, 17,854 transfers | First-match rule | Dues Detective |
+|---|---|---|
+| Transfers put on the wrong people | 8,455 | 0 |
+| Members who had paid but would be chased | 6,701 | 0 |
+| Members who had not paid but were cleared | 4,061 | 0 |
+| Clubs with at least one wrong reminder | 990 | 0 |
+
+Dues Detective placed 6,466 transfers straight away and asked 10,153
+questions to settle the rest. Every label it wrote was compared with the
+truth at the start and after every answer: 392,999 checks, none wrong.
+
+What this does and does not show:
+
+- The clubs are built to be confusing. Eight to 21 households share a short
+  list of surnames, and most references are a surname, a first name or blank.
+  The first-match numbers are a hard case, not a typical club.
+- "No wrong name" rests on the treasurer answering truthfully and on the
+  settings matching how the club pays. Here every transfer is dues, paid in
+  full.
+- The clubs were generated by code. No real club's books have been run.
+- On 17 clubs the search ran out of its budget at first. The engine left
+  those facts open and kept asking until it could finish. The run also found
+  a fault: an answered transfer was being asked about again. That is fixed
+  and has its own test in `tests/matching.test.ts`.
+
+Run it yourself (about two minutes):
+
+```bash
+CLUBS=1000 npx vitest run tests/measured.test.ts --silent=false
+```
+
+Two more comparisons run in the ordinary suite. `tests/matching.test.ts`
+checks every label against a brute-force definition, and `tests/cpsat.test.ts`
+runs the CP-SAT script the sandbox receives. Neither finds a disagreement on
+400 random batches in each of the engine's two modes, or on 400 more with an
+allowed difference.
 
 ## Try it in a minute
 
@@ -264,6 +343,8 @@ npm test
 
 - `tests/matching.test.ts` checks the engine against a brute-force definition
   of each label on 400 random batches, in both of its modes.
+- `tests/measured.test.ts` compares the engine and a first-match rule with
+  the truth on made-up clubs. See [Measured, not only demoed](#measured-not-only-demoed).
 - `tests/demo.test.ts` pins the demo story.
 - `tests/confirmation.test.ts` checks match previews, the demo reply, note history and undo.
 - `tests/reportSafety.test.ts` checks the reminder recipients for each family,
@@ -320,6 +401,7 @@ npm test
 - Automatic group matches use only members of one household. A treasurer can select other combinations manually.
 - You can enter members and payments by hand, paste a member list or import CSV files. PDF statements are unsupported.
 - Each batch supports up to 1,500 members, 2,500 transfers and 2,500 recorded decisions.
+- A very tangled batch can use up the search budget. Its unproved facts stay open, and each answer you give makes the next search smaller.
 - The hosted app keeps sign-in tokens in memory. Reloading a private page can take you through WorkOS once to restore your session. The homepage and demo open without that trip. Your groups stay hidden until Convex confirms access.
 
 Built for [Build Break](https://buildbreak.sh). See [`hackathon.md`](hackathon.md) for the build log.
