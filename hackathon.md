@@ -2,7 +2,7 @@
 
 - **Project:** Dues Detective
 - **Event:** Build Break
-- **What it does:** Helps club treasurers match bank transfers to members' dues, shows the outcomes that change who still owes and asks the one question that settles the most.
+- **What it does:** Helps whoever collects a group's dues match bank transfers to members. It places a transfer only when the same members receive it in every valid ledger, shows the outcomes that change who still owes and asks about the rest.
 - **Live app:** https://kindhearted-bullfrog-31.convex.site
 - **Repo:** https://github.com/leothatguy/dues-detective
 - **Frontend:** Convex static hosting
@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-22T17:06:44Z
-- **Last updated:** 2026-12-25T19:30:04Z
+- **Last updated:** 2026-12-26T02:35:24Z
 
 ## Partner evidence
 
@@ -26,7 +26,8 @@
 ## Try the decision
 
 [Start the demo](https://kindhearted-bullfrog-31.convex.site/demo) without an
-account or [watch the 49-second walkthrough](https://kindhearted-bullfrog-31.convex.site/watch.html).
+account, [watch the 49-second walkthrough](https://kindhearted-bullfrog-31.convex.site/watch.html)
+or the [two-minute tour](https://drive.google.com/file/d/195mmEhojDc0FwN0VuhfA4VSL21akuj8n/view).
 The club and its 63 members are fictional.
 
 1. **GARCIA 105.00** fits two families. Choose **Compare outcomes**: either
@@ -41,7 +42,9 @@ The club and its 63 members are fictional.
 
 A label is a proved fact: the same members receive the transfer in every
 valid allocation under the selected rules. A search that runs out of time
-leaves the fact open. The [seven-person challenge](https://kindhearted-bullfrog-31.convex.site/challenge)
+leaves the fact open. On 1,000 made-up clubs a first-match rule put 8,455 of
+17,854 transfers on the wrong people and the engine wrote no wrong name
+(`tests/measured.test.ts`). The [seven-person challenge](https://kindhearted-bullfrog-31.convex.site/challenge)
 shows a 105.00 family payment that fits 20 different trios.
 
 ## Log
@@ -153,3 +156,14 @@ second treasurer's payment showed their name on the owner's screen, and
 removal closed their open period at once. On development the WorkOS API listed
 the membership after joining and none after removal. The public demo walk
 passed on production afterwards.
+
+### 2026-12-26 - 0e5bbe5
+Measured the engine against the truth. `tests/measured.test.ts` builds 1,000
+made-up clubs where families share surnames, 36,262 members and 17,854
+transfers, each with the members it really paid for. A first-match rule put
+8,455 transfers on the wrong people. The engine wrote no wrong name in 392,999
+checks while a truthful treasurer answered 10,153 questions. The run found a
+fault: when the search budget ran out, an answered transfer was asked about
+again. Fixed, with its own test (`convex/matching.ts`,
+`tests/matching.test.ts`). All 168 tests passed. The demo walk passed on
+development, then production. The home page links the test and the tour.
